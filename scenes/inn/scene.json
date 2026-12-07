@@ -1,0 +1,37 @@
+{
+  "id": "inn_01",
+  "title": "橡木旅馆大堂",
+  "script": "./logic.mjs",
+  "resources": {
+    "prefabs": {
+      "npc_barkeep": {
+        "type": "Container",
+        "children": [
+          { "id": "body", "type": "Sprite", "asset": "barkeep_idle.png", "x": 0, "y": 0 },
+          { "id": "bubble", "type": "Text", "text": "", "x": 0, "y": -24 }
+        ]
+      }
+    },
+    "assets": {
+      "barkeep_idle.png": { "kind": "image", "url": "/assets/sprites/barkeep_idle.png" }
+    },
+    "initialData": {
+      "talkCount": 0
+    }
+  },
+  "layout": {
+    "id": "root",
+    "type": "SceneRoot",
+    "x": 0,
+    "y": 0,
+    "children": [
+      {
+        "id": "barkeep",
+        "prefab": "npc_barkeep",
+        "x": 160,
+        "y": 96,
+        "interactive": true
+      }
+    ]
+  }
+}

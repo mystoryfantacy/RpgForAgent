@@ -1,0 +1,28 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+coverage/
+
+# 本地存档、运行日志与临时数据
+saves/
+*.log
+*.tmp
+*.temp
+.cache/
+
+# 环境变量与本地配置
+.env
+.env.local
+.env.*.local
+
+# 操作系统与编辑器文件
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+*.swp
+*.swo

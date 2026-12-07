@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Node.js + PixiJS RPG 渲染器</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #14171d;
+      color: #f1f5f9;
+      margin: 20px;
+    }
+    #stage-wrap {
+      width: 640px;
+      height: 320px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      background: #1e293b;
+    }
+    .controls button {
+      margin-right: 8px;
+      margin-bottom: 8px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    pre {
+      background: #0f172a;
+      padding: 12px;
+      border-radius: 6px;
+      max-width: 640px;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <h3 id="scene-title">正在连接服务端与初始化 PixiJS...</h3>
+  <div id="stage-wrap"></div>
+
+  <div class="controls">
+    <button onclick="sendAction('quest_herb')">[旅馆] 接/交草药任务</button>
+    <button onclick="sendAction('buy_ale')">[旅馆] 买麦酒 (-20G)</button>
+    <button onclick="sendAction('go_forest')">去森林</button>
+    <button onclick="sendAction('pick_herb')">[森林] 采摘月光草</button>
+    <button onclick="sendAction('go_inn')">回旅馆</button>
+    <button onclick="resetGame()" style="background:#991b1b;color:#fff;border:none;border-radius:4px;">重置游戏</button>
+  </div>
+
+  <pre id="hud"></pre>
+
+  <script type="module">
+    import {
+      Application,
+      Assets,
+      Container,
+      Sprite,
+      Text,
+      Texture
+    } from "https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/dist/pixi.min.mjs";
+
+    const titleEl = document.getElementById("scene-title");
+    const hudEl = document.getElementById("hud");
+    const wrapEl = document.getElementById("stage-wrap");
+
+    // 1. 初始化 PixiJS v8 Application
+    const app = new Application();
+    await app.init({
+      width: 640,
+      height: 320,
+      backgroundColor: 0x1e293b,
+      antialias: true,
+      resolution: window.devicePixelRatio || 1,
+      autoDensity: true
+    });
+    wrapEl.appendChild(app.canvas);
+
+    const sceneRootLayer = new Container();
+    app.stage.addChild(sceneRootLayer);
+
+    // 缓存当前场景的显示对象（key: node.path）与纹理（key: assetName）
+    let displayMap = new Map();
+    let currentSceneId = null;
+    const textureCache = new Map();
+
+    // 生成无外部图片时的纯色占位纹理（36x36）
+    function createFallbackTexture(colorHex) {
+      const c = document.createElement("canvas");
+      c.width = 36;
+      c.height = 36;
+      const g = c.getContext("2d");
+      g.fillStyle = colorHex;
+      g.fillRect(0, 0, 36, 36);
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 2;
+      g.strokeRect(1, 1, 34, 34);
+      return Texture.from(c);
+    }
+
+    const fallbackNpcTex = createFallbackTexture("#f59e0b");
+    const fallbackHerbTex = createFallbackTexture("#4ade80");
+
+    async function resolveTexture(assetName) {
+      if (!assetName) return fallbackNpcTex;
+      if (textureCache.has(assetName)) return textureCache.get(assetName);
+
+      // 先放占位纹理，避免异步加载期间空缺
+      const fallback = assetName.includes("herb") ? fallbackHerbTex : fallbackNpcTex;
+      textureCache.set(assetName, fallback);
+
+      try {
+        const loaded = await Assets.load(`/assets/${assetName}`);
+        textureCache.set(assetName, loaded);
+        return loaded;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function clearSceneDisplay() {
+      sceneRootLayer.removeChildren();
+      for (const obj of displayMap.values()) {
+        obj.destroy({ children: true });
+      }
+      displayMap.clear();
+    }
+
+    /**
+     * 将引擎节点树同步到 PixiJS 显示对象树
+     */
+    async function syncNode(node, parentContainer) {
+      if (!node) return;
+      const key = node.path ?? node.id;
+      let view = displayMap.get(key);
+
+      if (!view) {
+        if (node.type === "Sprite") {
+          const tex = await resolveTexture(node.asset);
+          const sp = new Sprite(tex);
+          sp.anchor.set(0.5, 0.5);
+          if (node.interactive) {
+            sp.eventMode = "static";
+            sp.cursor = "pointer";
+            sp.on("pointertap", () => sendAction(null));
+          }
+          view = sp;
+        } else if (node.type === "Text") {
+          view = new Text({
+            text: node.text ?? "",
+            style: {
+              fontFamily: "sans-serif",
+              fontSize: 14,
+              fill: 0xffffff
+            }
+          });
+          view.anchor.set(0.5, 0.5);
+        } else {
+          // SceneRoot / Container / 预制体根节点
+          const c = new Container();
+          if (node.interactive) {
+            c.eventMode = "static";
+            c.cursor = "pointer";
+            c.on("pointertap", () => sendAction(null));
+          }
+          view = c;
+        }
+
+        displayMap.set(key, view);
+        parentContainer.addChild(view);
+      }
+
+      // 更新变换与属性
+      view.x = node.x ?? 0;
+      view.y = node.y ?? 0;
+      const s = node.scale ?? 1;
+      view.scale.set(s, s);
+
+      if (node.type === "Text" && typeof node.text === "string") {
+        view.text = node.text;
+      } else if (node.type === "Sprite" && node.asset) {
+        const tex = textureCache.get(node.asset);
+        if (tex && view.texture !== tex) {
+          view.texture = tex;
+        }
+      }
+
+      if (Array.isArray(node.children)) {
+        for (const child of node.children) {
+          await syncNode(child, view);
+        }
+      }
+    }
+
+    // 2. 连接 Node.js 服务端 WebSocket
+    const ws = new WebSocket(`ws://${location.host}`);
+
+    function sendAction(action) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(
+          JSON.stringify({
+            type: "event",
+            eventName: "interact",
+            payload: { action }
+          })
+        );
+      }
+    }
+    window.sendAction = sendAction;
+
+    ws.onmessage = async (ev) => {
+      const frame = JSON.parse(ev.data);
+      if (frame.type !== "frame") return;
+
+      titleEl.textContent = `${frame.title} (${frame.sceneId})`;
+
+      if (currentSceneId !== frame.sceneId) {
+        clearSceneDisplay();
+        currentSceneId = frame.sceneId;
+      }
+
+      await syncNode(frame.tree, sceneRootLayer);
+      hudEl.textContent = JSON.stringify(frame.shared, null, 2);
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key.toLowerCase() === "e") {
+        sendAction(null);
+      }
+    });
+
+    function resetGame() {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "reset" }));
+      }
+    }
+    window.resetGame = resetGame;
+
+  </script>
+</body>
+</html>
