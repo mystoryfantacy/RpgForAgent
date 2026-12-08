@@ -1,0 +1,22 @@
+{
+  "name": "reverie-scene-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone Node.js server for the Generative Agents village scene, with character selection and arrow-key movement.",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "generative-agents",
+    "phaser",
+    "tilemap",
+    "nodejs"
+  ],
+  "license": "Apache-2.0"
+}

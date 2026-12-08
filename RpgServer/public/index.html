@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>小镇漫游 · Reverie</title>
+  <meta name="description" content="Generative Agents 小镇场景 · 选择角色并用方向键自由行走">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316211a'/%3E%3Cpath d='M20 48V16h14a10 10 0 0 1 0 20h-6l12 12h-9L20 36' fill='none' stroke='%238ef2a6' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="app">
+    <div id="game-container" aria-label="小镇场景"></div>
+
+    <header class="hud hud-top-left">
+      <div class="brand panel">
+        <span class="brand-mark">R</span>
+        <div class="brand-text">
+          <h1>小镇漫游 <small>Reverie</small></h1>
+          <p>点击地图中的角色或底部头像选中，使用方向键自由行走。</p>
+        </div>
+      </div>
+      <div class="hints panel">
+        <span class="hint"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 移动</span>
+        <span class="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 同上</span>
+        <span class="hint"><kbd>Shift</kbd> 加速</span>
+        <span class="hint"><kbd>Q</kbd><kbd>E</kbd> 切换角色</span>
+        <span class="hint"><kbd>滚轮</kbd> 缩放</span>
+      </div>
+    </header>
+
+    <aside id="info-card" class="panel hud hud-top-right" aria-live="polite">
+      <div class="info-head">
+        <div class="portrait-frame">
+          <img id="info-portrait" alt="" width="56" height="56">
+        </div>
+        <div class="info-title">
+          <span class="eyebrow">当前角色</span>
+          <h2 id="info-name">—</h2>
+          <p id="info-location" class="location">正在等待场景载入…</p>
+        </div>
+      </div>
+      <div class="info-body">
+        <section class="field">
+          <h3>正在做</h3>
+          <p id="info-currently">场景载入后，点击任意角色开始漫游。</p>
+        </section>
+        <section class="field">
+          <h3>人设</h3>
+          <p id="info-profile"></p>
+        </section>
+        <footer class="info-meta">
+          <span id="info-coord">—</span>
+          <span id="info-status" class="status-dot">已就绪</span>
+        </footer>
+      </div>
+    </aside>
+
+    <div class="hud hud-top-center">
+      <button id="zoom-out" class="ghost-btn" type="button" title="缩小（滚轮也可以缩放）">−</button>
+      <button id="zoom-reset" class="ghost-btn" type="button" title="恢复默认缩放">100%</button>
+      <button id="zoom-in" class="ghost-btn" type="button" title="放大（滚轮也可以缩放）">＋</button>
+      <button id="recenter" class="ghost-btn" type="button" title="镜头回到选中角色">定位角色</button>
+    </div>
+
+    <footer class="panel hud hud-bottom">
+      <div class="roster-head">
+        <div class="roster-title">选择角色 <span id="roster-count" class="roster-count"></span></div>
+        <div class="roster-actions">
+          <button id="prev-agent" class="text-btn" type="button" title="上一个角色（Q）">‹ 上一个</button>
+          <button id="next-agent" class="text-btn" type="button" title="下一个角色（E）">下一个 ›</button>
+        </div>
+      </div>
+      <div id="roster" class="roster" role="listbox" aria-label="角色列表"></div>
+    </footer>
+
+    <div id="toast" class="toast" role="status"></div>
+
+    <div id="loading" class="loading">
+      <div class="loading-inner">
+        <div class="loading-logo">R</div>
+        <div class="loading-title">正在载入小镇…</div>
+        <div class="progress"><div id="progress-bar"></div></div>
+        <div id="loading-detail" class="loading-detail">准备场景资源</div>
+      </div>
+    </div>
+
+    <noscript>
+      <div class="noscript">这个场景需要启用 JavaScript 才能运行。</div>
+    </noscript>
+  </div>
+
+  <script src="/vendor/phaser.min.js"></script>
+  <script src="/js/main.js"></script>
+</body>
+</html>
