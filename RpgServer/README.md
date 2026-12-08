@@ -1,5 +1,7 @@
 # 小镇漫游 · Reverie Scene Server
 
+这个项目是为了设计开发让agent能参与的rpg游戏；
+
 从 `GenerativeAgentsCN/generative_agents/frontend` 中剥离出来的独立场景服务，用 Node.js 重写了原来的 Flask 页面。页面保留了小镇的 Tiled 地图与 25 位角色，并新增了**选中角色后用方向键自由行走**的交互。
 
 ![场景预览](docs/preview.png)
