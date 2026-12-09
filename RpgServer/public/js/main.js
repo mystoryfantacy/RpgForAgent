@@ -46,6 +46,24 @@
     recenter: document.getElementById('recenter'),
     prevAgent: document.getElementById('prev-agent'),
     nextAgent: document.getElementById('next-agent'),
+    perceptionToggle: document.getElementById('perception-toggle'),
+    perceptionPanel: document.getElementById('perception-panel'),
+    perceptionClose: document.getElementById('perception-close'),
+    perceptionCenter: document.getElementById('perception-center'),
+    perceptionStatus: document.getElementById('perception-status'),
+    perceptionStats: document.getElementById('perception-stats'),
+    perceptionText: document.getElementById('perception-text'),
+    perceptionKeyList: document.getElementById('perception-key-list'),
+    perceptionKeyCount: document.getElementById('perception-key-count'),
+    perceptionEnvList: document.getElementById('perception-env-list'),
+    perceptionEnvCount: document.getElementById('perception-env-count'),
+    perceptionBackground: document.getElementById('perception-background'),
+    perceptionStructureList: document.getElementById('perception-structure-list'),
+    perceptionJson: document.getElementById('perception-json'),
+    perceptionCopy: document.getElementById('perception-copy'),
+    perceptionRefresh: document.getElementById('perception-refresh'),
+    perceptionOverlayToggle: document.getElementById('perception-overlay-toggle'),
+    radiusButtons: Array.from(document.querySelectorAll('.radius-btn')),
   };
 
   function clamp(value, min, max) {
@@ -67,12 +85,29 @@
     zoom: computeDefaultZoom(),
     defaultZoom: computeDefaultZoom(),
     toastTimer: 0,
+    perception: {
+      open: false,
+      engine: null,
+      enginePromise: null,
+      radius: 7,
+      characterDepth: 0,
+      overlay: true,
+      result: null,
+      lastJson: '',
+      requestSeq: 0,
+    },
   };
 
   function formatAddress(address) {
     if (!Array.isArray(address) || address.length === 0) return '';
     const parts = address[0] === 'the Ville' ? address.slice(1) : address;
     return parts.join(' · ');
+  }
+
+  function truncateText(value, maxLength) {
+    const text = String(value || '');
+    if (text.length <= maxLength) return text;
+    return `${text.slice(0, maxLength)}…`;
   }
 
   function showToast(message) {
@@ -86,6 +121,315 @@
 
   function updateZoomLabel() {
     dom.zoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
+  }
+
+  function setPerceptionStatus(text) {
+    if (dom.perceptionStatus) dom.perceptionStatus.textContent = text;
+  }
+
+  function syncRadiusButtons() {
+    for (const button of dom.radiusButtons) {
+      const active = Number(button.dataset.radius) === state.perception.radius;
+      button.classList.toggle('is-active', active);
+    }
+  }
+
+  async function ensurePerceptionEngine() {
+    const perception = state.perception;
+    if (perception.engine) return perception.engine;
+    if (perception.enginePromise) return perception.enginePromise;
+
+    setPerceptionStatus('载入语义地图…');
+    const promise = (async () => {
+      const response = await fetch('/assets/village/maze.json', { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error(`语义地图 HTTP ${response.status}`);
+      }
+      const mapData = await response.json();
+      const api = window.PerceptionAPI;
+      if (!api || typeof api.PerceptionEngine !== 'function') {
+        throw new Error('感知引擎脚本未加载');
+      }
+      const engine = new api.PerceptionEngine(mapData, {
+        radius: perception.radius,
+      });
+      perception.engine = engine;
+      return engine;
+    })();
+
+    perception.enginePromise = promise;
+    try {
+      return await promise;
+    } finally {
+      if (perception.enginePromise === promise) perception.enginePromise = null;
+    }
+  }
+
+  function objectMetaText(object) {
+    const parts = [`${object.bearing} · ${object.distance}格`];
+    if (object.cell_count > 1) parts.push(`${object.cell_count}格物体`);
+    if (object.category === 'entity') parts.push('Agent');
+    return parts.join(' · ');
+  }
+
+  function createObjectItem(object, variant) {
+    const item = document.createElement('li');
+    item.className = `perception-object perception-object--${variant}`;
+    item.title = object.object_id;
+
+    const row = document.createElement('div');
+    row.className = 'perception-object-row';
+
+    const badge = document.createElement('span');
+    badge.className = 'level-badge';
+    badge.textContent = object.level;
+
+    const name = document.createElement('span');
+    name.className = 'perception-object-name';
+    name.textContent = object.name;
+
+    const meta = document.createElement('span');
+    meta.className = 'perception-object-meta';
+    meta.textContent = objectMetaText(object);
+
+    row.append(badge, name, meta);
+    item.append(row);
+
+    if (Array.isArray(object.affordances) && object.affordances.length > 0) {
+      const actions = document.createElement('p');
+      actions.className = 'perception-object-actions';
+      actions.textContent = `可交互：${object.affordances.join(' / ')}`;
+      item.append(actions);
+    }
+    const noteText =
+      object.category === 'entity'
+        ? object.currently
+          ? `正在：${truncateText(object.currently, 64)}`
+          : ''
+        : object.semantic_note;
+    if (noteText) {
+      const note = document.createElement('p');
+      note.className = 'perception-object-note';
+      note.textContent = noteText;
+      note.title = noteText;
+      item.append(note);
+    }
+
+    return item;
+  }
+
+  function emptyPerceptionItem(text) {
+    const item = document.createElement('li');
+    item.className = 'perception-note';
+    item.textContent = text;
+    return item;
+  }
+
+  function renderPerception(result) {
+    const stats = [
+      ['可见格', `${result.stats.visible_cells}/${result.stats.cells_total}`],
+      ['被遮挡', String(result.stats.occluded_cells)],
+      ['关键物', String(result.stats.key_objects)],
+      ['环境物', `${result.stats.environment_kept}/${result.stats.environment_objects}`],
+      ['结构物', String(result.stats.structure_objects)],
+      ['半径', String(result.radius)],
+    ];
+    dom.perceptionStats.replaceChildren();
+    for (const [label, value] of stats) {
+      const chip = document.createElement('div');
+      chip.className = 'perception-stat';
+      const labelNode = document.createElement('span');
+      labelNode.textContent = label;
+      const valueNode = document.createElement('strong');
+      valueNode.textContent = value;
+      chip.append(labelNode, valueNode);
+      dom.perceptionStats.append(chip);
+    }
+
+    dom.perceptionCenter.textContent =
+      `${state.selectedName || '?'} @ (${result.center.x}, ${result.center.y}) · ${result.center.place}`;
+    dom.perceptionText.textContent = result.text;
+
+    dom.perceptionKeyList.replaceChildren();
+    for (const object of result.key_objects) {
+      dom.perceptionKeyList.append(createObjectItem(object, 'key'));
+    }
+    if (result.key_objects.length === 0) {
+      dom.perceptionKeyList.append(emptyPerceptionItem('视野内没有关键物体。'));
+    }
+    dom.perceptionKeyCount.textContent = String(result.key_objects.length);
+
+    dom.perceptionEnvList.replaceChildren();
+    for (const object of result.environment_objects) {
+      dom.perceptionEnvList.append(createObjectItem(object, 'env'));
+    }
+    if (result.environment_objects.length === 0) {
+      dom.perceptionEnvList.append(emptyPerceptionItem('没有保留的环境物。'));
+    }
+    dom.perceptionEnvCount.textContent =
+      `${result.background.kept}/${result.background.total}`;
+
+    if (result.background.omitted > 0) {
+      const names = result.background.omitted_names
+        .slice(0, 6)
+        .map((item) => `${item.name}×${item.count}`)
+        .join('、');
+      dom.perceptionBackground.textContent =
+        `已按稳定哈希抽样降噪：保留 ${result.background.kept} 个，略去 ` +
+        `${result.background.omitted} 个${names ? `（${names}）` : ''}。`;
+    } else {
+      dom.perceptionBackground.textContent = '环境物未超过上限，全部保留。';
+    }
+
+    dom.perceptionStructureList.replaceChildren();
+    for (const object of result.structure_objects) {
+      dom.perceptionStructureList.append(createObjectItem(object, 'structure'));
+    }
+    if (result.structure_objects.length === 0) {
+      dom.perceptionStructureList.append(
+        emptyPerceptionItem('视野内没有额外结构物。'),
+      );
+    }
+
+    const jsonView = { ...result };
+    delete jsonView.cells;
+    jsonView.cells_note = `${result.cells.length} 个格子的逐格可见性已省略；点击“复制 JSON”可获取完整数据。`;
+    dom.perceptionJson.textContent = JSON.stringify(jsonView, null, 2);
+    state.perception.lastJson = JSON.stringify(result, null, 2);
+  }
+
+  async function updatePerception() {
+    const perception = state.perception;
+    if (!perception.open) return;
+
+    const scene = state.scene;
+    if (!scene || !scene.isReady || !scene.isReady()) {
+      setPerceptionStatus('等待场景载入');
+      return;
+    }
+    const info = scene.getSelectedTileInfo();
+    if (!info) {
+      setPerceptionStatus('等待选择角色');
+      return;
+    }
+
+    const seq = ++perception.requestSeq;
+    try {
+      const engine = await ensurePerceptionEngine();
+      if (!perception.open || seq !== perception.requestSeq) return;
+
+      const entities =
+        typeof scene.getAgentEntities === 'function'
+          ? scene.getAgentEntities(state.selectedName)
+          : [];
+      const result = engine.perceive(
+        { x: info.tile.x, y: info.tile.y },
+        {
+          radius: perception.radius,
+          characterDepth: perception.characterDepth,
+          entities,
+          agentName: state.selectedName,
+          selfName: state.selectedName,
+          debugLayers: false,
+        },
+      );
+      if (!perception.open || seq !== perception.requestSeq) return;
+
+      perception.result = result;
+      renderPerception(result);
+      if (typeof scene.drawPerceptionOverlay === 'function') {
+        scene.drawPerceptionOverlay(result);
+      }
+      const stamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      setPerceptionStatus(`已更新 ${stamp}`);
+    } catch (err) {
+      if (seq !== perception.requestSeq) return;
+      console.error('感知计算失败:', err);
+      setPerceptionStatus(`计算失败：${err.message}`);
+      dom.perceptionText.textContent = `感知计算失败：${err.message}`;
+      showToast(`感知计算失败：${err.message}`);
+    }
+  }
+
+  function setPerceptionRadius(radius) {
+    const value = Number.parseInt(radius, 10);
+    if (!Number.isFinite(value)) return;
+    state.perception.radius = clamp(value, 1, 12);
+    syncRadiusButtons();
+    if (state.perception.open) updatePerception();
+  }
+
+  function togglePerceptionOverlay() {
+    const perception = state.perception;
+    perception.overlay = !perception.overlay;
+    dom.perceptionOverlayToggle.textContent = `叠加层：${perception.overlay ? '开' : '关'}`;
+    dom.perceptionOverlayToggle.classList.toggle('is-active', perception.overlay);
+    const scene = state.scene;
+    if (!scene || !scene.isReady || !scene.isReady()) return;
+    if (perception.overlay && perception.result) {
+      scene.drawPerceptionOverlay(perception.result);
+    } else {
+      scene.clearPerceptionOverlay();
+    }
+  }
+
+  async function copyPerceptionJson() {
+    const text = state.perception.lastJson;
+    if (!text) {
+      showToast('还没有可复制的感知结果');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('已复制完整感知 JSON');
+      return;
+    } catch {
+      // 回退到 textarea + execCommand，兼容非安全上下文。
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      document.execCommand('copy');
+      showToast('已复制完整感知 JSON');
+    } catch {
+      showToast('复制失败，请展开调试 JSON 手动复制');
+    } finally {
+      textarea.remove();
+    }
+  }
+
+  async function openPerception() {
+    const perception = state.perception;
+    if (perception.open) return;
+    perception.open = true;
+    document.body.classList.add('perception-open');
+    dom.perceptionPanel.classList.add('is-open');
+    dom.perceptionPanel.setAttribute('aria-hidden', 'false');
+    dom.perceptionToggle.classList.add('is-active');
+    await updatePerception();
+  }
+
+  function closePerception() {
+    const perception = state.perception;
+    if (!perception.open) return;
+    perception.open = false;
+    perception.requestSeq += 1;
+    document.body.classList.remove('perception-open');
+    dom.perceptionPanel.classList.remove('is-open');
+    dom.perceptionPanel.setAttribute('aria-hidden', 'true');
+    dom.perceptionToggle.classList.remove('is-active');
+    if (state.scene && typeof state.scene.clearPerceptionOverlay === 'function') {
+      state.scene.clearPerceptionOverlay();
+    }
+  }
+
+  function togglePerception() {
+    if (state.perception.open) closePerception();
+    else openPerception();
   }
 
   function renderAgentInfo(agent) {
@@ -182,6 +526,7 @@
 
     if (!options.silent) showToast(`已选中 ${name}`);
     scrollRosterTo(name);
+    if (state.perception.open) updatePerception();
   }
 
   function stepSelection(delta) {
@@ -229,6 +574,16 @@
     dom.recenter.addEventListener('click', recenterCamera);
     dom.prevAgent.addEventListener('click', () => stepSelection(-1));
     dom.nextAgent.addEventListener('click', () => stepSelection(1));
+    dom.perceptionToggle.addEventListener('click', togglePerception);
+    dom.perceptionClose.addEventListener('click', closePerception);
+    dom.perceptionRefresh.addEventListener('click', () => updatePerception());
+    dom.perceptionCopy.addEventListener('click', copyPerceptionJson);
+    dom.perceptionOverlayToggle.addEventListener('click', togglePerceptionOverlay);
+    for (const button of dom.radiusButtons) {
+      button.addEventListener('click', () =>
+        setPerceptionRadius(button.dataset.radius),
+      );
+    }
     updateZoomLabel();
   }
 
@@ -322,6 +677,7 @@
         const foregroundL2 = createLayer('Foreground L2', tilesetGroup);
         if (foregroundL1) foregroundL1.setDepth(2);
         if (foregroundL2) foregroundL2.setDepth(2);
+        this.foregroundLayers = [foregroundL1, foregroundL2].filter(Boolean);
 
         // 原始场景中 Collisions 图层使用 blocks 贴图并置于底层，这里不再重复绘制，
         // 碰撞由 maze.json 中的 collision 数据生成（见下）。
@@ -395,6 +751,16 @@
 
         this.physics.add.collider(this.agentGroup, this.walls);
 
+        // 前景层（depth 2）会盖住角色；当选中角色与前景图块重叠时，
+        // 用一层半透明“剪影”把角色画在前景之上，避免走到墙后完全消失。
+        this.occlusionGhost = this.add
+          .sprite(0, 0, data.agents[0].name, 'down')
+          .setDisplaySize(T, T)
+          .setDepth(2.5)
+          .setAlpha(0.45)
+          .setTint(0xc8ffd6)
+          .setVisible(false);
+
         for (const agent of data.agents) {
           for (const dir of ['left', 'right', 'up', 'down']) {
             const key = `${agent.name}-${dir}-walk`;
@@ -423,6 +789,8 @@
           shift: Phaser.Input.Keyboard.KeyCodes.SHIFT,
           q: Phaser.Input.Keyboard.KeyCodes.Q,
           e: Phaser.Input.Keyboard.KeyCodes.E,
+          p: Phaser.Input.Keyboard.KeyCodes.P,
+          esc: Phaser.Input.Keyboard.KeyCodes.ESC,
         });
         this.input.keyboard.addCapture([
           Phaser.Input.Keyboard.KeyCodes.UP,
@@ -435,6 +803,8 @@
           Phaser.Input.Keyboard.KeyCodes.D,
           Phaser.Input.Keyboard.KeyCodes.Q,
           Phaser.Input.Keyboard.KeyCodes.E,
+          Phaser.Input.Keyboard.KeyCodes.P,
+          Phaser.Input.Keyboard.KeyCodes.ESC,
           Phaser.Input.Keyboard.KeyCodes.SHIFT,
         ]);
 
@@ -444,6 +814,7 @@
         });
 
         this.ring = this.add.graphics().setDepth(1);
+        this.perceptionGfx = this.add.graphics().setDepth(3).setVisible(false);
 
         const camera = this.cameras.main;
         camera.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
@@ -542,7 +913,135 @@
         this.lastRenderedTile = info.tile;
         if (info.name === state.selectedName) {
           renderAgentPosition(info.tile, info.address);
+          if (state.perception.open) updatePerception();
         }
+      }
+
+      getAgentEntities(excludeName) {
+        const entities = [];
+        for (const [name, sprite] of this.agents) {
+          if (name === excludeName) continue;
+          const x = Math.floor(sprite.x / T);
+          const y = Math.floor((sprite.body.bottom - 1) / T);
+          const agent = state.agentByName.get(name);
+          entities.push({
+            id: name,
+            name,
+            x,
+            y,
+            currently: agent ? agent.currently : '',
+          });
+        }
+        return entities;
+      }
+
+      drawPerceptionOverlay(result) {
+        const graphics = this.perceptionGfx;
+        if (!graphics) return;
+        graphics.clear();
+        if (!state.perception.overlay || !result) {
+          graphics.setVisible(false);
+          return;
+        }
+        graphics.setVisible(true);
+
+        const colors = {
+          L0: 0xffd166,
+          L1: 0x8ef2a6,
+          L2: 0x63d8ff,
+          L3: 0x9d8cff,
+          L4: 0x7b8a99,
+        };
+
+        for (const cell of result.cells) {
+          if (cell.visible) {
+            const color = colors[cell.level] || 0x8ef2a6;
+            const alpha = cell.d === 0 ? 0.24 : cell.d <= 3 ? 0.075 : 0.045;
+            graphics.fillStyle(color, alpha);
+            graphics.fillRect(cell.x * T, cell.y * T, T, T);
+          } else {
+            graphics.fillStyle(0xff4d4d, 0.035);
+            graphics.fillRect(cell.x * T, cell.y * T, T, T);
+          }
+        }
+
+        const { x: centerX, y: centerY } = result.center;
+        const radius = result.radius;
+        graphics.lineStyle(2, 0x8ef2a6, 0.32);
+        graphics.strokeRect(
+          (centerX - radius) * T,
+          (centerY - radius) * T,
+          (2 * radius + 1) * T,
+          (2 * radius + 1) * T,
+        );
+
+        const marker = (object, color, size) => {
+          if (!object || !Array.isArray(object.nearest_cell)) return;
+          const [mx, my] = object.nearest_cell;
+          const px = mx * T + T / 2;
+          const py = my * T + T / 2;
+          graphics.fillStyle(color, 0.92);
+          graphics.fillCircle(px, py, size);
+          graphics.lineStyle(1.5, 0x07110b, 0.8);
+          graphics.strokeCircle(px, py, size + 1);
+        };
+
+        for (const object of result.environment_objects) {
+          marker(object, 0x8ef2a6, 3);
+        }
+        for (const object of result.structure_objects) {
+          marker(object, 0x7aa2ff, 2.5);
+        }
+        for (const object of result.key_objects) {
+          marker(object, object.category === 'entity' ? 0xff8fab : 0xffd166, 4.5);
+        }
+      }
+
+      clearPerceptionOverlay() {
+        if (!this.perceptionGfx) return;
+        this.perceptionGfx.clear();
+        this.perceptionGfx.setVisible(false);
+      }
+
+      updateOcclusionGhost() {
+        const ghost = this.occlusionGhost;
+        const sprite = this.selected;
+        if (!ghost || !sprite || !this.foregroundLayers) {
+          if (ghost) ghost.setVisible(false);
+          return;
+        }
+
+        const half = T / 2;
+        const x0 = Math.floor((sprite.x - half) / T);
+        const x1 = Math.floor((sprite.x + half - 1) / T);
+        const y0 = Math.floor((sprite.y - half) / T);
+        const y1 = Math.floor((sprite.y + half - 1) / T);
+
+        let covered = false;
+        for (const layer of this.foregroundLayers) {
+          for (let y = y0; y <= y1 && !covered; y += 1) {
+            for (let x = x0; x <= x1; x += 1) {
+              const tile = layer.getTileAt(x, y);
+              if (tile && tile.index !== -1) {
+                covered = true;
+                break;
+              }
+            }
+          }
+          if (covered) break;
+        }
+
+        if (!covered) {
+          ghost.setVisible(false);
+          return;
+        }
+
+        ghost.setTexture(sprite.texture.key, sprite.frame.name);
+        ghost.setPosition(sprite.x, sprite.y);
+        ghost.setDisplaySize(T, T);
+        ghost.setFlipX(sprite.flipX);
+        ghost.setFlipY(sprite.flipY);
+        ghost.setVisible(true);
       }
 
       drawRing(time) {
@@ -569,6 +1068,12 @@
         }
 
         this.drawRing(time);
+        this.updateOcclusionGhost();
+
+        if (Phaser.Input.Keyboard.JustDown(this.keys.p)) togglePerception();
+        if (state.perception.open && Phaser.Input.Keyboard.JustDown(this.keys.esc)) {
+          closePerception();
+        }
 
         if (!this.selected) return;
 
@@ -680,11 +1185,18 @@
           zoom: scene && scene.isReady() ? scene.cameras.main.zoom : state.zoom,
           agents: state.data ? state.data.agents.length : 0,
           collisionRects: state.data ? state.data.collisions.length : 0,
+          perceptionOpen: state.perception.open,
+          perceptionRadius: state.perception.radius,
         };
       },
       selectAgent,
       stepSelection,
       getScene: () => state.scene,
+      getPerception: () => state.perception.result,
+      openPerception,
+      closePerception,
+      togglePerception,
+      updatePerception,
     };
 
     try {
@@ -699,10 +1211,19 @@
 
       state.data = data;
       state.agentByName = new Map(data.agents.map((agent) => [agent.name, agent]));
+      state.perception.radius =
+        Number(data.perception && data.perception.radius) || 7;
+      state.perception.characterDepth =
+        Number(data.perception && data.perception.characterDepth) || 0;
+      syncRadiusButtons();
       dom.loadingDetail.textContent = `已找到 ${data.agents.length} 位角色，开始载入贴图…`;
 
       renderRoster(data.agents);
       startGame();
+      // 方便自动化/肉眼调试：/?perception=1 会在场景载入后自动打开感知面板。
+      if (new URLSearchParams(window.location.search).has('perception')) {
+        window.setTimeout(() => openPerception(), 900);
+      }
     } catch (err) {
       console.error(err);
       showLoadError(`无法载入场景数据：${err.message}`);

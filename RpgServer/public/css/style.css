@@ -677,3 +677,391 @@ button:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- 感知引擎面板 ---------- */
+
+#info-card {
+  transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease;
+}
+
+body.perception-open #info-card {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(18px);
+}
+
+.ghost-btn.is-active,
+.text-btn.is-active {
+  border-color: var(--line-strong);
+  background: linear-gradient(180deg, rgba(95, 205, 135, 0.28), rgba(36, 88, 57, 0.34));
+  color: #eaffea;
+}
+
+.perception-panel {
+  top: 18px;
+  right: 18px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 390px;
+  max-height: calc(100vh - 214px);
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(18px);
+  transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease;
+}
+
+.perception-panel.is-open {
+  visibility: visible;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.perception-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent);
+}
+
+.perception-head h2 {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(236, 248, 238, 0.8);
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  border-color: var(--line-strong);
+  color: #ffffff;
+}
+
+.perception-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 16px;
+  border-bottom: 1px dashed rgba(168, 224, 186, 0.12);
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#perception-center {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perception-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px;
+}
+
+.radius-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.radius-btn {
+  min-width: 26px;
+  height: 25px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(226, 242, 230, 0.78);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.radius-btn:hover {
+  border-color: var(--line-strong);
+}
+
+.radius-btn.is-active {
+  border-color: var(--accent);
+  background: rgba(142, 242, 166, 0.16);
+  color: #eaffea;
+}
+
+.perception-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 14px 10px;
+}
+
+.perception-stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid rgba(168, 224, 186, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.perception-stat strong {
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.perception-legend {
+  margin: -2px 14px 10px;
+  color: rgba(206, 232, 214, 0.48);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.perception-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 14px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(142, 242, 166, 0.3) transparent;
+}
+
+.perception-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.perception-scroll::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgba(142, 242, 166, 0.28);
+}
+
+.perception-section + .perception-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(168, 224, 186, 0.12);
+}
+
+.perception-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 7px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: rgba(206, 232, 214, 0.52);
+}
+
+.count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(142, 242, 166, 0.13);
+  color: var(--accent);
+  font-size: 9.5px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.perception-text {
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(168, 224, 186, 0.1);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.22);
+  color: rgba(235, 245, 237, 0.86);
+  font-family: var(--font);
+  font-size: 11.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.perception-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.perception-object {
+  padding: 7px 8px 7px 10px;
+  border-left: 2px solid rgba(168, 224, 186, 0.25);
+  border-radius: 0 8px 8px 0;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.perception-object--key {
+  border-left-color: #ffd166;
+  background: rgba(255, 209, 102, 0.055);
+}
+
+.perception-object--env {
+  border-left-color: var(--accent);
+}
+
+.perception-object--structure {
+  border-left-color: #7aa2ff;
+}
+
+.perception-object-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.level-badge {
+  flex: 0 0 auto;
+  min-width: 23px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(232, 244, 235, 0.78);
+  font-size: 9px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.perception-object-name {
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(240, 250, 242, 0.9);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perception-object-meta {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.perception-object-actions,
+.perception-object-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.perception-object-actions {
+  color: rgba(142, 242, 166, 0.78);
+}
+
+.perception-object-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.perception-note {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.perception-json {
+  margin-top: 12px;
+  border-top: 1px dashed rgba(168, 224, 186, 0.12);
+  padding-top: 10px;
+}
+
+.perception-json summary {
+  color: rgba(206, 232, 214, 0.62);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.perception-json pre {
+  max-height: 260px;
+  margin: 8px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid rgba(168, 224, 186, 0.1);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.26);
+  color: rgba(222, 238, 226, 0.78);
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.perception-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.perception-tip {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .perception-panel {
+    width: 340px;
+  }
+}
+
+@media (max-width: 760px) {
+  .perception-panel {
+    top: 84px;
+    right: 12px;
+    width: min(340px, calc(100vw - 24px));
+    max-height: 54vh;
+  }
+
+  .perception-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

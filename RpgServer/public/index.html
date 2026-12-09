@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>小镇漫游 · Reverie</title>
-  <meta name="description" content="Generative Agents 小镇场景 · 选择角色并用方向键自由行走">
+  <meta name="description" content="Generative Agents 小镇场景 · 方向键漫游、语义地图与 Agent 感知引擎可视化">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316211a'/%3E%3Cpath d='M20 48V16h14a10 10 0 0 1 0 20h-6l12 12h-9L20 36' fill='none' stroke='%238ef2a6' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/css/style.css">
 </head>
@@ -25,6 +25,7 @@
         <span class="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 同上</span>
         <span class="hint"><kbd>Shift</kbd> 加速</span>
         <span class="hint"><kbd>Q</kbd><kbd>E</kbd> 切换角色</span>
+        <span class="hint"><kbd>P</kbd> 感知面板</span>
         <span class="hint"><kbd>滚轮</kbd> 缩放</span>
       </div>
     </header>
@@ -57,11 +58,66 @@
     </aside>
 
     <div class="hud hud-top-center">
+      <button id="perception-toggle" class="ghost-btn" type="button" title="打开感知面板（P）">感知</button>
       <button id="zoom-out" class="ghost-btn" type="button" title="缩小（滚轮也可以缩放）">−</button>
       <button id="zoom-reset" class="ghost-btn" type="button" title="恢复默认缩放">100%</button>
       <button id="zoom-in" class="ghost-btn" type="button" title="放大（滚轮也可以缩放）">＋</button>
       <button id="recenter" class="ghost-btn" type="button" title="镜头回到选中角色">定位角色</button>
     </div>
+
+    <aside id="perception-panel" class="panel hud hud-top-right perception-panel" aria-live="polite" aria-hidden="true">
+      <header class="perception-head">
+        <div>
+          <span class="eyebrow">Perception Engine</span>
+          <h2>可见世界</h2>
+        </div>
+        <button id="perception-close" class="icon-btn" type="button" title="关闭感知面板（P）">×</button>
+      </header>
+      <div class="perception-meta">
+        <span id="perception-center">等待选择角色</span>
+        <span id="perception-status" class="status-dot">待计算</span>
+      </div>
+      <div class="perception-tools">
+        <div class="radius-control" role="group" aria-label="感知半径">
+          <span>半径</span>
+          <button class="radius-btn" data-radius="3" type="button">3</button>
+          <button class="radius-btn" data-radius="5" type="button">5</button>
+          <button class="radius-btn is-active" data-radius="7" type="button">7</button>
+          <button class="radius-btn" data-radius="10" type="button">10</button>
+        </div>
+        <button id="perception-overlay-toggle" class="text-btn is-active" type="button">叠加层：开</button>
+      </div>
+      <div id="perception-stats" class="perception-stats"></div>
+      <p class="perception-legend">格色 L0金 / L1绿 / L2蓝 / L3紫 / L4灰 · 金点=关键物/Agent · 绿点=环境物 · 蓝点=结构 · 红=被遮挡 · 方框=半径</p>
+      <div class="perception-scroll">
+        <section class="perception-section">
+          <h3>感知文本</h3>
+          <pre id="perception-text" class="perception-text">打开面板后，会随角色移动实时计算。</pre>
+        </section>
+        <section class="perception-section">
+          <h3>关键物体 <span id="perception-key-count" class="count-badge">0</span></h3>
+          <ul id="perception-key-list" class="perception-list"></ul>
+        </section>
+        <section class="perception-section">
+          <h3>环境物 <span id="perception-env-count" class="count-badge">0</span></h3>
+          <ul id="perception-env-list" class="perception-list"></ul>
+          <p id="perception-background" class="perception-note"></p>
+        </section>
+        <section class="perception-section">
+          <h3>结构 / 障碍</h3>
+          <ul id="perception-structure-list" class="perception-list"></ul>
+        </section>
+        <details class="perception-json">
+          <summary>调试 JSON（逐格 cells 已省略）</summary>
+          <pre id="perception-json"></pre>
+        </details>
+      </div>
+      <footer class="perception-foot">
+        <button id="perception-copy" class="text-btn" type="button">复制 JSON</button>
+        <button id="perception-refresh" class="text-btn" type="button">重新计算</button>
+        <span class="perception-tip">移动时自动刷新</span>
+      </footer>
+    </aside>
 
     <footer class="panel hud hud-bottom">
       <div class="roster-head">
@@ -91,6 +147,7 @@
   </div>
 
   <script src="/vendor/phaser.min.js"></script>
+  <script src="/js/perception-engine.js"></script>
   <script src="/js/main.js"></script>
 </body>
 </html>

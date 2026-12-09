@@ -15,6 +15,12 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { URL } = require('node:url');
+const { PerceptionEngine } = require(path.join(
+  __dirname,
+  'public',
+  'js',
+  'perception-engine.js',
+));
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -114,6 +120,9 @@ async function buildScene() {
   }
 
   const collisions = mergeCollisionTiles(collisionTiles);
+  const perception = new PerceptionEngine(maze, {
+    radius: Number(maze.semantic?.perception?.radius) || 7,
+  });
 
   const directoryEntries = await fsp.readdir(AGENTS_DIR, { withFileTypes: true });
   const agentDirectories = directoryEntries
@@ -162,7 +171,7 @@ async function buildScene() {
     return a.name.localeCompare(b.name, 'zh-CN');
   });
 
-  return {
+  const scene = {
     generatedAt: new Date().toISOString(),
     tileSize,
     mapWidth,
@@ -175,8 +184,21 @@ async function buildScene() {
       collisionTiles: collisionTiles.length,
       collisionRects: collisions.length,
       addressedTiles: Object.keys(addresses).length,
+      semanticCells: maze.semantic?.stats?.cells || 0,
+      semanticLayers: maze.semantic?.stats?.layers || 0,
+      semanticObjects: maze.semantic?.stats?.objects || 0,
+      keyCells: maze.semantic?.stats?.key_cells || 0,
+      blockingCells: maze.semantic?.stats?.blocking_cells || 0,
+    },
+    perception: {
+      radius: perception.defaultRadius,
+      environmentCap: perception.environmentCap,
+      characterDepth: maze.semantic?.perception?.character_depth ?? 0,
+      levels: maze.semantic?.perception?.levels || null,
     },
   };
+
+  return { scene, perception };
 }
 
 function acceptsGzip(req) {
@@ -290,7 +312,12 @@ async function serveStatic(req, res, pathname) {
   stream.pipe(res);
 }
 
-function createRequestHandler(scene) {
+function parseInteger(value) {
+  const number = Number.parseInt(value, 10);
+  return Number.isFinite(number) ? number : null;
+}
+
+function createRequestHandler(scene, perception) {
   return async function handleRequest(req, res) {
     const startedAt = Date.now();
     res.on('finish', () => {
@@ -325,6 +352,109 @@ function createRequestHandler(scene) {
         return;
       }
 
+      if (pathname === '/api/perception' || pathname === '/api/perception/') {
+        const parsed = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        const agentName = parsed.searchParams.get('agent');
+        if (req.url.length > 2000) {
+          sendJson(req, res, { error: 'query too long' }, 414);
+          return;
+        }
+
+        let centerX = parseInteger(parsed.searchParams.get('x'));
+        let centerY = parseInteger(parsed.searchParams.get('y'));
+        let agent = null;
+        if (agentName) {
+          agent = scene.agents.find((item) => item.name === agentName) || null;
+          if (!agent) {
+            sendJson(req, res, { error: `unknown agent: ${agentName}` }, 404);
+            return;
+          }
+          if (centerX === null || centerY === null) {
+            [centerX, centerY] = agent.coord;
+          }
+        }
+        if (centerX === null || centerY === null) {
+          sendJson(
+            res,
+            { error: 'perception requires x,y or agent' },
+            400,
+          );
+          return;
+        }
+
+        const radius = parseInteger(parsed.searchParams.get('radius'));
+        const characterDepth = parseInteger(parsed.searchParams.get('depth'));
+        const includeAgents =
+          parsed.searchParams.get('includeAgents') === '1' ||
+          parsed.searchParams.get('includeAgents') === 'true';
+        const debugLayers =
+          parsed.searchParams.get('debug') === '1' ||
+          parsed.searchParams.get('debugLayers') === '1';
+
+        const entities = includeAgents || agentName
+          ? scene.agents
+              .filter((item) => item.name !== agentName)
+              .map((item) => ({
+                id: item.name,
+                name: item.name,
+                x: item.coord[0],
+                y: item.coord[1],
+                currently: item.currently,
+              }))
+          : [];
+
+        let result;
+        try {
+          result = perception.perceive(
+            { x: centerX, y: centerY },
+            {
+              radius: radius === null ? undefined : radius,
+              characterDepth:
+                characterDepth === null ? undefined : characterDepth,
+              entities,
+              selfName: agentName || undefined,
+              agentName: agentName || undefined,
+              debugLayers,
+            },
+          );
+        } catch (err) {
+          sendJson(req, res, { error: err.message }, 400);
+          return;
+        }
+
+        const format = parsed.searchParams.get('format');
+        if (format === 'text' || format === 'prompt') {
+          sendText(res, 200, result.text);
+          return;
+        }
+        sendJson(req, res, result);
+        return;
+      }
+
+      if (pathname === '/api/tile' || pathname === '/api/tile/') {
+        const parsed = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        const x = parseInteger(parsed.searchParams.get('x'));
+        const y = parseInteger(parsed.searchParams.get('y'));
+        if (x === null || y === null) {
+          sendJson(req, res, { error: 'tile requires x,y' }, 400);
+          return;
+        }
+        const fromX = parseInteger(parsed.searchParams.get('fromX'));
+        const fromY = parseInteger(parsed.searchParams.get('fromY'));
+        try {
+          const tile = perception.inspectCell(x, y, {
+            traceFrom:
+              fromX !== null && fromY !== null
+                ? { x: fromX, y: fromY }
+                : undefined,
+          });
+          sendJson(req, res, tile);
+        } catch (err) {
+          sendJson(req, res, { error: err.message }, 400);
+        }
+        return;
+      }
+
       if (pathname === '/' || pathname === '/index.html') {
         await serveStatic(req, res, '/index.html');
         return;
@@ -350,13 +480,18 @@ function createRequestHandler(scene) {
 }
 
 async function main() {
-  const scene = await buildScene();
+  const { scene, perception } = await buildScene();
   log(
     `场景数据已就绪: ${scene.stats.agents} 个角色, ${scene.stats.collisionRects} 个碰撞矩形, ` +
-      `${scene.mapWidth}x${scene.mapHeight} 格`,
+      `${scene.mapWidth}x${scene.mapHeight} 格, ` +
+      `语义层 ${scene.stats.semanticLayers} / 关键格 ${scene.stats.keyCells}`,
+  );
+  log(
+    `感知引擎: 半径 ${perception.defaultRadius}, 已标注 ${scene.stats.semanticCells} 格, ` +
+      `环境物上限 ${perception.environmentCap}`,
   );
 
-  const server = http.createServer(createRequestHandler(scene));
+  const server = http.createServer(createRequestHandler(scene, perception));
   server.on('clientError', (err, socket) => {
     if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
   });
