@@ -4,29 +4,13 @@
 
   const WALK_SPEED = 180;
   const RUN_SPEED = 300;
-  const SPRITE_FRAMES_URL = '/assets/village/agents/sprite.json';
-  const TILEMAP_URL = '/assets/village/tilemap/tilemap.json';
-  const TILEMAP_ASSETS = {
-    blocks_1: '/assets/village/tilemap/blocks_1.png',
-    walls: '/assets/village/tilemap/Room_Builder_32x32.png',
-    interiors_pt1: '/assets/village/tilemap/interiors_pt1.png',
-    interiors_pt2: '/assets/village/tilemap/interiors_pt2.png',
-    interiors_pt3: '/assets/village/tilemap/interiors_pt3.png',
-    interiors_pt4: '/assets/village/tilemap/interiors_pt4.png',
-    interiors_pt5: '/assets/village/tilemap/interiors_pt5.png',
-    CuteRPG_Field_B: '/assets/village/tilemap/CuteRPG_Field_B.png',
-    CuteRPG_Field_C: '/assets/village/tilemap/CuteRPG_Field_C.png',
-    CuteRPG_Harbor_C: '/assets/village/tilemap/CuteRPG_Harbor_C.png',
-    CuteRPG_Village_B: '/assets/village/tilemap/CuteRPG_Village_B.png',
-    CuteRPG_Forest_B: '/assets/village/tilemap/CuteRPG_Forest_B.png',
-    CuteRPG_Desert_C: '/assets/village/tilemap/CuteRPG_Desert_C.png',
-    CuteRPG_Mountains_B: '/assets/village/tilemap/CuteRPG_Mountains_B.png',
-    CuteRPG_Desert_B: '/assets/village/tilemap/CuteRPG_Desert_B.png',
-    CuteRPG_Forest_C: '/assets/village/tilemap/CuteRPG_Forest_C.png',
-  };
 
   const dom = {
     loading: document.getElementById('loading'),
+    sceneTitle: document.getElementById('scene-title'),
+    sceneSubtitle: document.getElementById('scene-subtitle'),
+    sceneDescription: document.getElementById('scene-description'),
+    sceneSelect: document.getElementById('scene-select'),
     loadingTitle: document.querySelector('.loading-title'),
     loadingDetail: document.getElementById('loading-detail'),
     progressBar: document.getElementById('progress-bar'),
@@ -74,8 +58,49 @@
     return clamp(window.innerWidth / 1000, 1.35, 2.4);
   }
 
+  /** 小场景按“刚好装下整张地图”计算默认缩放，留一点 HUD 边距。 */
+  function computeFitZoom(mapWidth, mapHeight, tileSize) {
+    const fit = Math.min(
+      window.innerWidth / (mapWidth * tileSize),
+      window.innerHeight / (mapHeight * tileSize),
+    );
+    return clamp(fit * 0.85, 1.1, 3.4);
+  }
+
+  function updateSceneChrome(data) {
+    if (dom.sceneTitle) dom.sceneTitle.textContent = data.name;
+    if (dom.sceneSubtitle) dom.sceneSubtitle.textContent = data.subtitle || '';
+    if (dom.sceneDescription) dom.sceneDescription.textContent = data.description || '';
+    if (dom.loadingTitle) dom.loadingTitle.textContent = `正在载入${data.name}…`;
+    if (dom.recenter) {
+      dom.recenter.textContent = data.assets && data.assets.autoZoom ? '定位全屋' : '定位角色';
+    }
+    document.title = `${data.name}${data.subtitle ? ` · ${data.subtitle}` : ''}`;
+  }
+
+  function renderSceneSwitcher(data) {
+    if (!dom.sceneSelect) return;
+    const scenes = Array.isArray(data.availableScenes) ? data.availableScenes : [];
+    dom.sceneSelect.replaceChildren();
+    for (const scene of scenes) {
+      const option = document.createElement('option');
+      option.value = scene.id;
+      option.textContent = scene.subtitle ? `${scene.name} · ${scene.subtitle}` : scene.name;
+      option.selected = scene.id === data.id;
+      dom.sceneSelect.append(option);
+    }
+    dom.sceneSelect.onchange = () => {
+      const id = dom.sceneSelect.value;
+      if (!id || id === data.id) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('scene', id);
+      window.location.href = url.toString();
+    };
+  }
+
   const state = {
     data: null,
+    sceneId: null,
     agentByName: new Map(),
     chips: new Map(),
     game: null,
@@ -141,7 +166,9 @@
 
     setPerceptionStatus('载入语义地图…');
     const promise = (async () => {
-      const response = await fetch('/assets/village/maze.json', { cache: 'no-store' });
+      const mazeUrl = state.data && state.data.assets && state.data.assets.mazeUrl;
+      if (!mazeUrl) throw new Error('场景数据缺少 mazeUrl');
+      const response = await fetch(mazeUrl, { cache: 'no-store' });
       if (!response.ok) {
         throw new Error(`语义地图 HTTP ${response.status}`);
       }
@@ -587,12 +614,12 @@
     updateZoomLabel();
   }
 
-  function createVillageScene(data) {
+  function createScene(data) {
     const T = data.tileSize;
 
-    return class VillageScene extends Phaser.Scene {
+    return class ReverieScene extends Phaser.Scene {
       constructor() {
-        super({ key: 'village' });
+        super({ key: 'reverie' });
         this.sceneReady = false;
         this.selected = null;
         this.selectedName = null;
@@ -622,62 +649,43 @@
           showLoadError(`资源载入失败：${source}`);
         });
 
-        for (const [key, url] of Object.entries(TILEMAP_ASSETS)) {
-          this.load.image(key, url);
+        const assets = data.assets || {};
+        for (const tileset of assets.tilesets || []) {
+          this.load.image(tileset.name, tileset.url);
         }
-        this.load.tilemapTiledJSON('village-map', TILEMAP_URL);
+        this.load.tilemapTiledJSON('scene-map', assets.tilemapUrl);
 
         for (const agent of data.agents) {
-          this.load.atlas(agent.name, agent.texture, SPRITE_FRAMES_URL);
+          this.load.atlas(agent.name, agent.texture, assets.spriteFramesUrl);
         }
       }
 
       create() {
-        const map = this.make.tilemap({ key: 'village-map' });
+        const map = this.make.tilemap({ key: 'scene-map' });
+        const assets = data.assets || {};
+        this.map = map;
+        this.staticCamera = Boolean(assets.autoZoom);
 
-        const tileset = (tilesetName, imageKey) => map.addTilesetImage(tilesetName, imageKey);
-        const collisions = tileset('blocks', 'blocks_1');
-        const wallTiles = tileset('Room_Builder_32x32', 'walls');
-        const interiors1 = tileset('interiors_pt1', 'interiors_pt1');
-        const interiors2 = tileset('interiors_pt2', 'interiors_pt2');
-        const interiors3 = tileset('interiors_pt3', 'interiors_pt3');
-        const interiors4 = tileset('interiors_pt4', 'interiors_pt4');
-        const interiors5 = tileset('interiors_pt5', 'interiors_pt5');
-        const fieldB = tileset('CuteRPG_Field_B', 'CuteRPG_Field_B');
-        const fieldC = tileset('CuteRPG_Field_C', 'CuteRPG_Field_C');
-        const harborC = tileset('CuteRPG_Harbor_C', 'CuteRPG_Harbor_C');
-        const villageB = tileset('CuteRPG_Village_B', 'CuteRPG_Village_B');
-        const forestB = tileset('CuteRPG_Forest_B', 'CuteRPG_Forest_B');
-        const desertC = tileset('CuteRPG_Desert_C', 'CuteRPG_Desert_C');
-        const mountainsB = tileset('CuteRPG_Mountains_B', 'CuteRPG_Mountains_B');
-        const desertB = tileset('CuteRPG_Desert_B', 'CuteRPG_Desert_B');
-        const forestC = tileset('CuteRPG_Forest_C', 'CuteRPG_Forest_C');
+        const tilesetGroup = (assets.tilesets || [])
+          .map((tileset) => map.addTilesetImage(tileset.name, tileset.name))
+          .filter(Boolean);
 
-        const tilesetGroup = [
-          fieldB, fieldC, harborC, villageB, forestB, desertC, mountainsB, desertB,
-          forestC, interiors1, interiors2, interiors3, interiors4, interiors5, wallTiles,
-        ].filter(Boolean);
+        const renderLayers = Array.isArray(assets.renderLayers) && assets.renderLayers.length
+          ? assets.renderLayers
+          : map.layers.map((layer) => layer.name);
 
-        const createLayer = (name, tilesets) => {
-          const layer = map.createLayer(name, tilesets, 0, 0);
-          if (!layer) console.warn(`地图图层未能创建: ${name}`);
-          return layer;
-        };
-
-        createLayer('Bottom Ground', tilesetGroup);
-        createLayer('Exterior Ground', tilesetGroup);
-        createLayer('Exterior Decoration L1', tilesetGroup);
-        createLayer('Exterior Decoration L2', tilesetGroup);
-        createLayer('Interior Ground', tilesetGroup);
-        createLayer('Wall', [fieldC, wallTiles].filter(Boolean));
-        createLayer('Interior Furniture L1', tilesetGroup);
-        createLayer('Interior Furniture L2 ', tilesetGroup);
-
-        const foregroundL1 = createLayer('Foreground L1', tilesetGroup);
-        const foregroundL2 = createLayer('Foreground L2', tilesetGroup);
-        if (foregroundL1) foregroundL1.setDepth(2);
-        if (foregroundL2) foregroundL2.setDepth(2);
-        this.foregroundLayers = [foregroundL1, foregroundL2].filter(Boolean);
+        this.foregroundLayers = [];
+        for (const name of renderLayers) {
+          const layer = map.createLayer(name, tilesetGroup, 0, 0);
+          if (!layer) {
+            console.warn(`地图图层未能创建: ${name}`);
+            continue;
+          }
+          if (name.startsWith('Foreground')) {
+            layer.setDepth(2);
+            this.foregroundLayers.push(layer);
+          }
+        }
 
         // 原始场景中 Collisions 图层使用 blocks 贴图并置于底层，这里不再重复绘制，
         // 碰撞由 maze.json 中的 collision 数据生成（见下）。
@@ -790,6 +798,7 @@
           q: Phaser.Input.Keyboard.KeyCodes.Q,
           e: Phaser.Input.Keyboard.KeyCodes.E,
           p: Phaser.Input.Keyboard.KeyCodes.P,
+          h: Phaser.Input.Keyboard.KeyCodes.H,
           esc: Phaser.Input.Keyboard.KeyCodes.ESC,
         });
         this.input.keyboard.addCapture([
@@ -804,6 +813,7 @@
           Phaser.Input.Keyboard.KeyCodes.Q,
           Phaser.Input.Keyboard.KeyCodes.E,
           Phaser.Input.Keyboard.KeyCodes.P,
+          Phaser.Input.Keyboard.KeyCodes.H,
           Phaser.Input.Keyboard.KeyCodes.ESC,
           Phaser.Input.Keyboard.KeyCodes.SHIFT,
         ]);
@@ -817,9 +827,26 @@
         this.perceptionGfx = this.add.graphics().setDepth(3).setVisible(false);
 
         const camera = this.cameras.main;
-        camera.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
+        if (!this.staticCamera) {
+          camera.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
+        }
         camera.setZoom(state.zoom);
-        camera.setBackgroundColor('#0b120e');
+        camera.setBackgroundColor(assets.cameraBackground || '#0b120e');
+        if (this.staticCamera) {
+          // 小场景整张地图都在视野里，固定展示全屋，不跟随角色滚动。
+          camera.centerOn(map.widthInPixels / 2, map.heightInPixels / 2);
+        }
+
+        if (this.staticCamera) {
+          this.scale.on('resize', () => {
+            if (this.map) {
+              this.cameras.main.centerOn(
+                this.map.widthInPixels / 2,
+                this.map.heightInPixels / 2,
+              );
+            }
+          });
+        }
 
         this.sceneReady = true;
         state.scene = this;
@@ -863,8 +890,12 @@
         this.updateLabelStyles();
 
         const camera = this.cameras.main;
-        if (options.center) camera.centerOn(sprite.x, sprite.y);
-        camera.startFollow(sprite, true, 0.14, 0.14);
+        if (this.staticCamera && this.map) {
+          camera.centerOn(this.map.widthInPixels / 2, this.map.heightInPixels / 2);
+        } else {
+          if (options.center) camera.centerOn(sprite.x, sprite.y);
+          camera.startFollow(sprite, true, 0.14, 0.14);
+        }
 
         const info = this.getSelectedTileInfo();
         if (info) this.lastRenderedTile = info.tile;
@@ -1071,6 +1102,9 @@
         this.updateOcclusionGhost();
 
         if (Phaser.Input.Keyboard.JustDown(this.keys.p)) togglePerception();
+        if (Phaser.Input.Keyboard.JustDown(this.keys.h)) {
+          document.body.classList.toggle('hud-hidden');
+        }
         if (state.perception.open && Phaser.Input.Keyboard.JustDown(this.keys.esc)) {
           closePerception();
         }
@@ -1126,8 +1160,14 @@
       }
 
       recenter() {
-        if (!this.sceneReady || !this.selected) return;
+        if (!this.sceneReady) return;
         const camera = this.cameras.main;
+        if (this.staticCamera && this.map) {
+          camera.stopFollow();
+          camera.centerOn(this.map.widthInPixels / 2, this.map.heightInPixels / 2);
+          return;
+        }
+        if (!this.selected) return;
         camera.centerOn(this.selected.x, this.selected.y);
         camera.startFollow(this.selected, true, 0.14, 0.14);
       }
@@ -1140,7 +1180,7 @@
       return;
     }
 
-    const VillageScene = createVillageScene(state.data);
+    const ReverieScene = createScene(state.data);
 
     try {
       state.game = new Phaser.Game({
@@ -1162,7 +1202,7 @@
             debug: false,
           },
         },
-        scene: [VillageScene],
+        scene: [ReverieScene],
       });
     } catch (err) {
       console.error(err);
@@ -1179,12 +1219,15 @@
         const info = scene && scene.isReady() ? scene.getSelectedTileInfo() : null;
         return {
           ready: state.ready,
+          sceneId: state.sceneId,
+          sceneName: state.data ? state.data.name : null,
           selected: state.selectedName,
           tile: info ? info.tile : null,
           pixel: info ? info.pixel : null,
           zoom: scene && scene.isReady() ? scene.cameras.main.zoom : state.zoom,
           agents: state.data ? state.data.agents.length : 0,
           collisionRects: state.data ? state.data.collisions.length : 0,
+          map: state.data ? [state.data.mapWidth, state.data.mapHeight] : null,
           perceptionOpen: state.perception.open,
           perceptionRadius: state.perception.radius,
         };
@@ -1197,31 +1240,58 @@
       closePerception,
       togglePerception,
       updatePerception,
+      switchScene(id) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('scene', id);
+        window.location.href = url.toString();
+      },
     };
 
+    const params = new URLSearchParams(window.location.search);
+    const requestedScene = params.get('scene');
+    const query = requestedScene ? `?scene=${encodeURIComponent(requestedScene)}` : '';
+
     try {
-      const response = await fetch('/api/scene', { cache: 'no-store' });
+      const response = await fetch(`/api/scene${query}`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        let detail = '';
+        try {
+          const errorBody = await response.json();
+          detail = errorBody && errorBody.error ? errorBody.error : '';
+        } catch {
+          // 响应不是 JSON 时使用 HTTP 状态即可。
+        }
+        throw new Error(detail || `HTTP ${response.status}`);
       }
       const data = await response.json();
       if (!data || !Array.isArray(data.agents) || data.agents.length === 0) {
         throw new Error('场景数据中没有角色');
       }
+      if (!data.assets || !data.assets.tilemapUrl) {
+        throw new Error('场景数据缺少 tilemapUrl');
+      }
 
       state.data = data;
+      state.sceneId = data.id;
       state.agentByName = new Map(data.agents.map((agent) => [agent.name, agent]));
       state.perception.radius =
         Number(data.perception && data.perception.radius) || 7;
       state.perception.characterDepth =
         Number(data.perception && data.perception.characterDepth) || 0;
+      state.defaultZoom = data.assets.autoZoom
+        ? computeFitZoom(data.mapWidth, data.mapHeight, data.tileSize)
+        : computeDefaultZoom();
+      state.zoom = state.defaultZoom;
+      updateZoomLabel();
+      updateSceneChrome(data);
+      renderSceneSwitcher(data);
       syncRadiusButtons();
       dom.loadingDetail.textContent = `已找到 ${data.agents.length} 位角色，开始载入贴图…`;
 
       renderRoster(data.agents);
       startGame();
       // 方便自动化/肉眼调试：/?perception=1 会在场景载入后自动打开感知面板。
-      if (new URLSearchParams(window.location.search).has('perception')) {
+      if (params.has('perception')) {
         window.setTimeout(() => openPerception(), 900);
       }
     } catch (err) {

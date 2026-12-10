@@ -2,14 +2,15 @@
   "name": "reverie-scene-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Standalone Generative Agents village scene server with semantic tile tagging, per-agent perception engine, and a live visualization panel.",
+  "description": "Multi-scene Generative Agents RPG scene server: village, compact home, semantic tile tagging, per-agent perception engine, and live visualization.",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "tag": "node scripts/tag-maze.js",
-    "test": "node scripts/test-perception.js"
+    "test": "node scripts/test-perception.js && node scripts/test-home-scene.js",
+    "build:home": "node scripts/build-home-scene.js"
   },
   "engines": {
     "node": ">=18"

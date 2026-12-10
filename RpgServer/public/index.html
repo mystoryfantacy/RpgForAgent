@@ -16,9 +16,13 @@
       <div class="brand panel">
         <span class="brand-mark">R</span>
         <div class="brand-text">
-          <h1>小镇漫游 <small>Reverie</small></h1>
-          <p>点击地图中的角色或底部头像选中，使用方向键自由行走。</p>
+          <h1><span id="scene-title">小镇漫游</span> <small id="scene-subtitle">Reverie</small></h1>
+          <p id="scene-description">点击地图中的角色或底部头像选中，使用方向键自由行走。</p>
         </div>
+      </div>
+      <div class="scene-switcher panel">
+        <label for="scene-select">场景</label>
+        <select id="scene-select" aria-label="切换场景"></select>
       </div>
       <div class="hints panel">
         <span class="hint"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 移动</span>
@@ -26,6 +30,7 @@
         <span class="hint"><kbd>Shift</kbd> 加速</span>
         <span class="hint"><kbd>Q</kbd><kbd>E</kbd> 切换角色</span>
         <span class="hint"><kbd>P</kbd> 感知面板</span>
+        <span class="hint"><kbd>H</kbd> 隐藏界面</span>
         <span class="hint"><kbd>滚轮</kbd> 缩放</span>
       </div>
     </header>

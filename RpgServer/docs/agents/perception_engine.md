@@ -2,6 +2,8 @@
 
 本文对应 `docs/semantic_map.md` 的落地实现：给地图打语义标签，并基于 Agent 位置实时计算“它能感知到什么”。
 
+> 当前项目包含两个场景：`village`（本文默认示例，140×100 格）和 `home`（云栖小屋，14×13 格）。多场景通过 `scenes/*.json` 注册，所有 API 都支持 `?scene=home`；小场景的数据位于 `public/assets/home/maze.json`，说明见 [docs/scenes/home_scene.md](../scenes/home_scene.md)。
+
 ![感知面板预览](perception_preview.png)
 
 ## 1. 数据：maze.json 的语义标签
@@ -232,6 +234,7 @@ engine.perceive(center, {
 | --- | --- |
 | `x`, `y` | 中心格坐标；与 `agent` 二选一 |
 | `agent` | 角色名，使用角色档案里的初始坐标，并把其他角色作为实体 |
+| `scene` | 场景 id，`village` 或 `home`；省略时使用默认场景 |
 | `radius` | 1–12，默认 7 |
 | `includeAgents=1` | 即使没有 `agent` 也把其他角色作为实体 |
 | `debug=1` | 给每个可见格附加图层名称 |
@@ -243,6 +246,7 @@ engine.perceive(center, {
 ```bash
 curl "http://127.0.0.1:3000/api/perception?x=112&y=21&radius=7"
 curl "http://127.0.0.1:3000/api/perception?agent=梅&radius=7&format=text"
+curl "http://127.0.0.1:3000/api/perception?scene=home&agent=林晚&radius=7&format=text"
 ```
 
 ### `GET /api/tile`

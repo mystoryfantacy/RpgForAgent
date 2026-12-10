@@ -1,0 +1,40 @@
+{
+  "id": "home",
+  "name": "云栖小屋",
+  "subtitle": "两室一厅一卫 · 2 位居民",
+  "description": "从 village 的林氏家族房子裁出的 14×13 格室内小场景，住着插画师林晚和独立开发者江屿，适合快速调试感知与交互。",
+  "assetsDir": "home",
+  "maze": "maze.json",
+  "tilemap": "tilemap/tilemap.json",
+  "agentsDir": "agents",
+  "spriteFrames": "/assets/village/agents/sprite.json",
+  "renderLayers": [
+    "Bottom Ground",
+    "Exterior Ground",
+    "Exterior Decoration L1",
+    "Exterior Decoration L2",
+    "Interior Ground",
+    "Wall",
+    "Interior Furniture L1",
+    "Interior Furniture L2 ",
+    "Foreground L1",
+    "Foreground L2"
+  ],
+  "tilesets": [
+    { "name": "CuteRPG_Field_B", "url": "/assets/village/tilemap/CuteRPG_Field_B.png" },
+    { "name": "CuteRPG_Field_C", "url": "/assets/village/tilemap/CuteRPG_Field_C.png" },
+    { "name": "Room_Builder_32x32", "url": "/assets/village/tilemap/Room_Builder_32x32.png" },
+    { "name": "interiors_pt1", "url": "/assets/village/tilemap/interiors_pt1.png" },
+    { "name": "interiors_pt2", "url": "/assets/village/tilemap/interiors_pt2.png" },
+    { "name": "interiors_pt5", "url": "/assets/village/tilemap/interiors_pt5.png" }
+  ],
+  "agentOrder": ["林晚", "江屿"],
+  "autoZoom": true,
+  "cameraBackground": "#101a14",
+  "isDefault": false,
+  "source": {
+    "map": "village",
+    "building": "林氏家族的房子",
+    "crop": { "x": 86, "y": 64, "w": 14, "h": 13 }
+  }
+}

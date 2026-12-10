@@ -1,0 +1,110 @@
+{
+  "scene_id": "home_01",
+  "version": "0.1.0",
+  "triggers": {
+    "trg01": "func1",
+    "trg02": "func2"
+  },
+  "space": {
+    "zone0": ["小明家"],
+    "zone1": ["$zone0", "卧室"],
+    "zone2": ["$zone1", "阳台"]
+  },
+  "attribute_schema": {
+    "cln": { "type": "bool", "default": false },
+    "plv": { "type": "int|max", "default": 1 },
+    "mv": { "type": "bool", "default": false },
+    "blk": { "type": "enum", "values": ["none", "h", "v", "hv"], "default": "none" },
+    "rlayer": { "type": "int", "values": [1, 2, 3], "default": 1 },
+    "trg": { "type": "string[]", "default": [] },
+    "ctn": { "type": "bool", "default": false }
+  },
+  "objects": {
+    "obj0": {
+      "name": "太阳",
+      "attributes": { "plv": "max", "rlayer": 3 },
+      "notes": []
+    },
+    "obj1": {
+      "name": "一把椅子",
+      "attributes": { "cln": true, "plv": 5, "mv": true, "blk": "v", "rlayer": 2, "trg": ["trg4"] },
+      "notes": ["带血的", "旧的"]
+    },
+    "obj2": {
+      "name": "一张桌子",
+      "attributes": { "cln": true, "plv": 5, "blk": "v", "rlayer": 2, "ctn": true },
+      "notes": ["缺了一角"]
+    },
+    "obj3": {
+      "name": "地板",
+      "attributes": {},
+      "notes": []
+    },
+    "obj4": {
+      "name": "斑驳的围墙",
+      "attributes": { "cln": true, "plv": 6, "blk": "hv", "rlayer": 2 },
+      "notes": []
+    },
+    "obj5": {
+      "name": "一个花盆",
+      "attributes": { "cln": true, "plv": 3, "mv": true, "rlayer": 2, "ctn": true },
+      "notes": ["种着一朵向日葵"]
+    },
+    "obj6": {
+      "name": "一把钥匙",
+      "attributes": { "mv": true, "rlayer": 2, "trg": ["trg4"] },
+      "notes": []
+    }
+  },
+  "items": {
+    "itm0": {
+      "name": "一把钥匙",
+      "note": "生锈的",
+      "container": "obj2"
+    }
+  },
+  "tiles": {
+    "tl0": {
+      "obj_id": "obj3",
+      "area": "zone0",
+      "attributes": {},
+      "affordances": ["mark"]
+    },
+    "tl1": {
+      "obj_id": "obj4",
+      "area": "zone0",
+      "attributes": {}
+    }
+  },
+  "grid_meta": {
+    "w": 6,
+    "h": 5
+  },
+  "grid": {
+    "layer1": {
+      "type": "slice",
+      "idx": { "x": [0, 6], "y": [0, 5] },
+      "fill": ["tl0"]
+    },
+    "layer2": {
+      "type": "enum",
+      "idx": [[0, 0], [1, 0], [2, 0]],
+      "fill": ["tl1"]
+    },
+    "layer3": {
+      "type": "map",
+      "map": {
+        "4,1": ["tl1"],
+        "4,2": ["tl1"]
+      }
+    },
+    "layer4": {
+      "type": "flat",
+      "order": "row_major_yx",
+      "fill": [
+        [["tl0"], ["tl0"], ["tl0"], ["tl1"], ["tl1"], ["tl1"]],
+        [["tl1"], ["tl1", "tl1"], ["tl1"], ["tl1"], ["tl1", "tl1", "tl1"], ["tl1"]]
+      ]
+    }
+  }
+}

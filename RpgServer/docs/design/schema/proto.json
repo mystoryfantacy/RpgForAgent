@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/schemas/compact-tile-scene.schema.json",
+  "title": "Compact Tile Scene Storage Format (Shared Attribute Schema)",
+  "type": "object",
+  "required": [
+    "scene_id",
+    "version",
+    "attribute_schema",
+    "objects",
+    "tiles",
+    "grid_meta",
+    "grid"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "scene_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "attribute_schema": {
+      "type": "string",
+      "minLength": 1,
+      "description": "共享属性定义的名称或文件路径（如 'common_attr_v1' 或 './schemas/attr_schema.json'）"
+    },
+    "triggers": {
+      "type": "object",
+      "description": "事件键名到外部 JS 触发器函数名的映射表",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "space": {
+      "type": "object",
+      "description": "紧凑空间层级定义；首项可为父区域引用（'$zoneX'），末项或唯一项为空间名称",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 2,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "objects": {
+      "type": "object",
+      "description": "物体原型库（仅记录非默认属性差异）",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["name", "attributes"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attributes": {
+            "$ref": "#/$defs/attributePatchMap"
+          },
+          "notes": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "object",
+      "description": "可拾取/可转移物品实例",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["name", "container"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string"
+          },
+          "container": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "tiles": {
+      "type": "object",
+      "description": "Tile 实例定义，引用 object 原型并可覆盖属性或声明交互能力",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["obj_id", "area"],
+        "additionalProperties": false,
+        "properties": {
+          "obj_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "area": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attributes": {
+            "$ref": "#/$defs/attributePatchMap"
+          },
+          "affordances": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "grid_meta": {
+      "type": "object",
+      "required": ["w", "h"],
+      "additionalProperties": false,
+      "properties": {
+        "w": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "grid": {
+      "type": "object",
+      "description": "分层网格填充指令集，支持 slice / enum / map / flat 四种压缩填充模式",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/gridLayerSpec"
+      }
+    }
+  },
+  "$defs": {
+    "coordPair": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0 },
+        { "type": "integer", "minimum": 0 }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "tileIdList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "attributePatchMap": {
+      "type": "object",
+      "description": "非默认值属性补丁映射",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "boolean" },
+          { "type": "integer" },
+          { "type": "string" },
+          {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        ]
+      }
+    },
+    "gridLayerSpec": {
+      "oneOf": [
+        { "$ref": "#/$defs/sliceLayer" },
+        { "$ref": "#/$defs/enumLayer" },
+        { "$ref": "#/$defs/mapLayer" },
+        { "$ref": "#/$defs/flatLayer" }
+      ]
+    },
+    "sliceLayer": {
+      "type": "object",
+      "required": ["type", "idx", "fill"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "slice" },
+        "idx": {
+          "type": "object",
+          "required": ["x", "y"],
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "type": "array",
+              "prefixItems": [
+                { "type": "integer", "minimum": 0 },
+                { "type": "integer", "minimum": 1 }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "items": false
+            },
+            "y": {
+              "type": "array",
+              "prefixItems": [
+                { "type": "integer", "minimum": 0 },
+                { "type": "integer", "minimum": 1 }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "items": false
+            }
+          }
+        },
+        "fill": { "$ref": "#/$defs/tileIdList" }
+      }
+    },
+    "enumLayer": {
+      "type": "object",
+      "required": ["type", "idx", "fill"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "enum" },
+        "idx": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/coordPair" }
+        },
+        "fill": { "$ref": "#/$defs/tileIdList" }
+      }
+    },
+    "mapLayer": {
+      "type": "object",
+      "required": ["type", "map"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "map" },
+        "map": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^\\d+,\\d+$"
+          },
+          "additionalProperties": { "$ref": "#/$defs/tileIdList" }
+        }
+      }
+    },
+    "flatLayer": {
+      "type": "object",
+      "required": ["type", "order", "fill"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "flat" },
+        "order": {
+          "type": "string",
+          "enum": ["row_major_yx", "col_major_xy"]
+        },
+        "fill": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/tileIdList" }
+          }
+        }
+      }
+    }
+  }
+}

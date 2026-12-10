@@ -24,24 +24,10 @@ const { PerceptionEngine } = require(path.join(
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const VILLAGE_DIR = path.join(PUBLIC_DIR, 'assets', 'village');
-const AGENTS_DIR = path.join(VILLAGE_DIR, 'agents');
-const MAZE_FILE = path.join(VILLAGE_DIR, 'maze.json');
+const SCENES_DIR = path.join(ROOT, 'scenes');
 
 const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '127.0.0.1';
-
-/** 与原项目 start.py 中一致的角色顺序，用于头像栏排序。 */
-const PERSONA_ORDER = [
-  '阿伊莎', '克劳斯', '玛丽亚', '沃尔夫冈',
-  '梅', '约翰', '埃迪',
-  '简', '汤姆',
-  '卡门', '塔玛拉',
-  '亚瑟', '伊莎贝拉',
-  '山姆', '詹妮弗',
-  '弗朗西斯科', '海莉', '拉吉夫', '拉托亚',
-  '阿比盖尔', '卡洛斯', '乔治', '瑞恩', '山本百合子', '亚当',
-];
 
 const MIME_TYPES = {
   '.html': 'text/html',
@@ -101,9 +87,47 @@ function mergeCollisionTiles(tileCoords) {
   return rects;
 }
 
-/** 读取 maze.json 与 25 个角色档案，生成一次并缓存在内存中。 */
-async function buildScene() {
-  const maze = JSON.parse(await fsp.readFile(MAZE_FILE, 'utf8'));
+function assertSafeSceneId(id) {
+  return /^[a-z0-9][a-z0-9_-]*$/i.test(String(id || ''));
+}
+
+/** 读取 scenes/*.json，返回按 id 索引的配置。 */
+async function loadSceneConfigs() {
+  const entries = await fsp.readdir(SCENES_DIR, { withFileTypes: true });
+  const configs = new Map();
+
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    const configPath = path.join(SCENES_DIR, entry.name);
+    let config;
+    try {
+      config = JSON.parse(await fsp.readFile(configPath, 'utf8'));
+    } catch (err) {
+      log(`跳过无法读取的场景配置: ${configPath} (${err.message})`);
+      continue;
+    }
+    if (!config || !assertSafeSceneId(config.id)) {
+      log(`跳过场景配置（缺少合法 id）: ${configPath}`);
+      continue;
+    }
+    if (configs.has(config.id)) {
+      log(`跳过重复的场景 id: ${config.id} (${configPath})`);
+      continue;
+    }
+    configs.set(config.id, config);
+  }
+
+  if (configs.size === 0) throw new Error('scenes/ 下没有可用的场景配置');
+  return configs;
+}
+
+/** 读取单个场景的 maze.json、tilemap 和角色档案，生成一次并缓存在内存中。 */
+async function buildScene(config) {
+  const sceneAssetsDir = path.join(PUBLIC_DIR, 'assets', config.assetsDir);
+  const mazeFile = path.join(sceneAssetsDir, config.maze || 'maze.json');
+  const agentsDir = path.join(sceneAssetsDir, config.agentsDir || 'agents');
+
+  const maze = JSON.parse(await fsp.readFile(mazeFile, 'utf8'));
   const tileSize = Number(maze.tile_size) || 32;
   const mapHeight = Number(maze.size[0]);
   const mapWidth = Number(maze.size[1]);
@@ -121,17 +145,25 @@ async function buildScene() {
 
   const collisions = mergeCollisionTiles(collisionTiles);
   const perception = new PerceptionEngine(maze, {
-    radius: Number(maze.semantic?.perception?.radius) || 7,
+    radius:
+      Number(config.perception?.radius) ||
+      Number(maze.semantic?.perception?.radius) ||
+      7,
   });
 
-  const directoryEntries = await fsp.readdir(AGENTS_DIR, { withFileTypes: true });
-  const agentDirectories = directoryEntries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+  let agentDirectories = [];
+  try {
+    const directoryEntries = await fsp.readdir(agentsDir, { withFileTypes: true });
+    agentDirectories = directoryEntries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+  } catch {
+    log(`场景 ${config.id} 没有角色目录: ${agentsDir}`);
+  }
 
   const agents = [];
   for (const dirName of agentDirectories) {
-    const configPath = path.join(AGENTS_DIR, dirName, 'agent.json');
+    const configPath = path.join(agentsDir, dirName, 'agent.json');
     let raw;
     try {
       raw = JSON.parse(await fsp.readFile(configPath, 'utf8'));
@@ -145,12 +177,13 @@ async function buildScene() {
     const encodedDir = encodeURIComponent(dirName);
     const scratch = raw.scratch || {};
     const spatial = raw.spatial || {};
+    const assetsBase = `/assets/${config.assetsDir}/${config.agentsDir || 'agents'}`;
 
     agents.push({
       name,
       coord,
-      portrait: `/assets/village/agents/${encodedDir}/portrait.png`,
-      texture: `/assets/village/agents/${encodedDir}/texture.png`,
+      portrait: `${assetsBase}/${encodedDir}/portrait.png`,
+      texture: `${assetsBase}/${encodedDir}/texture.png`,
       currently: raw.currently || '',
       home: (spatial.address && spatial.address.living_area) || null,
       profile: {
@@ -163,7 +196,8 @@ async function buildScene() {
     });
   }
 
-  const orderIndex = new Map(PERSONA_ORDER.map((name, index) => [name, index]));
+  const order = Array.isArray(config.agentOrder) ? config.agentOrder : [];
+  const orderIndex = new Map(order.map((name, index) => [name, index]));
   agents.sort((a, b) => {
     const ai = orderIndex.has(a.name) ? orderIndex.get(a.name) : Number.MAX_SAFE_INTEGER;
     const bi = orderIndex.has(b.name) ? orderIndex.get(b.name) : Number.MAX_SAFE_INTEGER;
@@ -171,7 +205,12 @@ async function buildScene() {
     return a.name.localeCompare(b.name, 'zh-CN');
   });
 
+  const assetsBase = `/assets/${config.assetsDir}`;
   const scene = {
+    id: config.id,
+    name: config.name || config.id,
+    subtitle: config.subtitle || '',
+    description: config.description || '',
     generatedAt: new Date().toISOString(),
     tileSize,
     mapWidth,
@@ -179,6 +218,16 @@ async function buildScene() {
     agents,
     collisions,
     addresses,
+    assets: {
+      tilemapUrl: `${assetsBase}/${config.tilemap || 'tilemap/tilemap.json'}`,
+      mazeUrl: `${assetsBase}/${config.maze || 'maze.json'}`,
+      spriteFramesUrl: config.spriteFrames || `${assetsBase}/agents/sprite.json`,
+      tilesets: Array.isArray(config.tilesets) ? config.tilesets : [],
+      renderLayers: Array.isArray(config.renderLayers) ? config.renderLayers : [],
+      autoZoom: Boolean(config.autoZoom),
+      cameraBackground: config.cameraBackground || '#0b120e',
+    },
+    source: config.source || null,
     stats: {
       agents: agents.length,
       collisionTiles: collisionTiles.length,
@@ -189,6 +238,7 @@ async function buildScene() {
       semanticObjects: maze.semantic?.stats?.objects || 0,
       keyCells: maze.semantic?.stats?.key_cells || 0,
       blockingCells: maze.semantic?.stats?.blocking_cells || 0,
+      rooms: maze.semantic?.stats?.rooms || null,
     },
     perception: {
       radius: perception.defaultRadius,
@@ -198,7 +248,49 @@ async function buildScene() {
     },
   };
 
-  return { scene, perception };
+  return { config, scene, perception };
+}
+
+/** 构建所有场景，并把场景列表附在每个 scene 数据上供前端切换。 */
+async function buildAllScenes() {
+  const configs = await loadSceneConfigs();
+  const scenes = new Map();
+  let defaultSceneId = null;
+
+  for (const config of configs.values()) {
+    try {
+      const built = await buildScene(config);
+      scenes.set(config.id, built);
+      if (config.isDefault && !defaultSceneId) defaultSceneId = config.id;
+    } catch (err) {
+      log(`场景 ${config.id} 构建失败，已跳过: ${err.message}`);
+    }
+  }
+
+  if (scenes.size === 0) {
+    throw new Error('没有可用的场景（请检查 scenes/*.json 与对应的 maze.json）');
+  }
+  if (!defaultSceneId || !scenes.has(defaultSceneId)) {
+    defaultSceneId = scenes.keys().next().value;
+  }
+  // 调试时可用 SCENE=home npm start 直接以小场景作为默认入口。
+  const envDefault = (process.env.SCENE || process.env.DEFAULT_SCENE || '').trim();
+  if (envDefault) {
+    if (scenes.has(envDefault)) defaultSceneId = envDefault;
+    else log(`环境变量指定的默认场景不存在: ${envDefault}`);
+  }
+  const list = [...scenes.values()].map(({ scene }) => ({
+    id: scene.id,
+    name: scene.name,
+    subtitle: scene.subtitle,
+    description: scene.description,
+    isDefault: scene.id === defaultSceneId,
+  }));
+  for (const { scene } of scenes.values()) {
+    scene.availableScenes = list;
+  }
+
+  return { scenes, defaultSceneId };
 }
 
 function acceptsGzip(req) {
@@ -317,7 +409,21 @@ function parseInteger(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-function createRequestHandler(scene, perception) {
+function createRequestHandler(scenes, defaultSceneId) {
+  const sceneList = () =>
+    [...scenes.values()].map(({ scene }) => ({
+      id: scene.id,
+      name: scene.name,
+      subtitle: scene.subtitle,
+      description: scene.description,
+      isDefault: scene.id === defaultSceneId,
+    }));
+
+  const resolveScene = (parsed) => {
+    const requested = parsed.searchParams.get('scene');
+    return scenes.get(requested || defaultSceneId) || null;
+  };
+
   return async function handleRequest(req, res) {
     const startedAt = Date.now();
     res.on('finish', () => {
@@ -333,27 +439,61 @@ function createRequestHandler(scene, perception) {
     }
 
     let pathname;
+    let parsed;
     try {
-      const parsed = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      parsed = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       pathname = decodeURIComponent(parsed.pathname);
     } catch {
       sendText(res, 400, 'Bad Request');
       return;
     }
 
+    const requestedScene = parsed.searchParams.get('scene');
+    const sceneEntry = resolveScene(parsed);
+    const isApi = pathname.startsWith('/api/');
+
+    if (isApi && requestedScene && !sceneEntry) {
+      sendJson(req, res, {
+        error: `unknown scene: ${requestedScene}`,
+        availableScenes: sceneList(),
+      }, 404);
+      return;
+    }
+
     try {
       if (pathname === '/api/health') {
-        sendJson(req, res, { ok: true, uptime: process.uptime() });
+        sendJson(req, res, {
+          ok: true,
+          uptime: process.uptime(),
+          scenes: sceneList(),
+          defaultScene: defaultSceneId,
+        });
+        return;
+      }
+
+      if (pathname === '/api/scenes') {
+        sendJson(req, res, {
+          defaultScene: defaultSceneId,
+          scenes: sceneList(),
+        });
         return;
       }
 
       if (pathname === '/api/scene') {
-        sendJson(req, res, scene);
+        if (!sceneEntry) {
+          sendJson(req, res, { error: 'no scene available' }, 503);
+          return;
+        }
+        sendJson(req, res, sceneEntry.scene);
         return;
       }
 
       if (pathname === '/api/perception' || pathname === '/api/perception/') {
-        const parsed = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        if (!sceneEntry) {
+          sendJson(req, res, { error: 'no scene available' }, 503);
+          return;
+        }
+        const { scene, perception } = sceneEntry;
         const agentName = parsed.searchParams.get('agent');
         if (req.url.length > 2000) {
           sendJson(req, res, { error: 'query too long' }, 414);
@@ -375,6 +515,7 @@ function createRequestHandler(scene, perception) {
         }
         if (centerX === null || centerY === null) {
           sendJson(
+            req,
             res,
             { error: 'perception requires x,y or agent' },
             400,
@@ -422,6 +563,9 @@ function createRequestHandler(scene, perception) {
           return;
         }
 
+        result.scene = scene.id;
+        result.scene_name = scene.name;
+
         const format = parsed.searchParams.get('format');
         if (format === 'text' || format === 'prompt') {
           sendText(res, 200, result.text);
@@ -432,7 +576,11 @@ function createRequestHandler(scene, perception) {
       }
 
       if (pathname === '/api/tile' || pathname === '/api/tile/') {
-        const parsed = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        if (!sceneEntry) {
+          sendJson(req, res, { error: 'no scene available' }, 503);
+          return;
+        }
+        const { perception } = sceneEntry;
         const x = parseInteger(parsed.searchParams.get('x'));
         const y = parseInteger(parsed.searchParams.get('y'));
         if (x === null || y === null) {
@@ -452,6 +600,19 @@ function createRequestHandler(scene, perception) {
         } catch (err) {
           sendJson(req, res, { error: err.message }, 400);
         }
+        return;
+      }
+
+      // 方便的短链接：/home、/village 直接进入对应场景。
+      if (pathname === '/home' || pathname === '/village') {
+        const id = pathname.slice(1);
+        if (!scenes.has(id)) {
+          sendText(res, 404, `Unknown scene: ${id}`);
+          return;
+        }
+        res.statusCode = 302;
+        res.setHeader('Location', `/?scene=${encodeURIComponent(id)}`);
+        res.end();
         return;
       }
 
@@ -480,25 +641,30 @@ function createRequestHandler(scene, perception) {
 }
 
 async function main() {
-  const { scene, perception } = await buildScene();
-  log(
-    `场景数据已就绪: ${scene.stats.agents} 个角色, ${scene.stats.collisionRects} 个碰撞矩形, ` +
-      `${scene.mapWidth}x${scene.mapHeight} 格, ` +
-      `语义层 ${scene.stats.semanticLayers} / 关键格 ${scene.stats.keyCells}`,
-  );
-  log(
-    `感知引擎: 半径 ${perception.defaultRadius}, 已标注 ${scene.stats.semanticCells} 格, ` +
-      `环境物上限 ${perception.environmentCap}`,
-  );
+  const { scenes, defaultSceneId } = await buildAllScenes();
 
-  const server = http.createServer(createRequestHandler(scene, perception));
+  for (const { scene, perception } of scenes.values()) {
+    const mark = scene.id === defaultSceneId ? ' [默认]' : '';
+    log(
+      `场景 ${scene.id}${mark} 已就绪: ${scene.name}, ${scene.stats.agents} 个角色, ` +
+        `${scene.mapWidth}x${scene.mapHeight} 格, ${scene.stats.collisionRects} 个碰撞矩形, ` +
+        `语义层 ${scene.stats.semanticLayers} / 关键格 ${scene.stats.keyCells}`,
+    );
+    log(
+      `  └ 感知半径 ${perception.defaultRadius}, 已标注 ${scene.stats.semanticCells} 格, ` +
+        `环境物上限 ${perception.environmentCap}`,
+    );
+  }
+
+  const server = http.createServer(createRequestHandler(scenes, defaultSceneId));
   server.on('clientError', (err, socket) => {
     if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
   });
 
   server.listen(PORT, HOST, () => {
     const displayHost = HOST === '0.0.0.0' ? '127.0.0.1' : HOST;
-    log(`小镇场景服务已启动: http://${displayHost}:${PORT}`);
+    log(`场景服务已启动: http://${displayHost}:${PORT}/`);
+    log(`小场景入口: http://${displayHost}:${PORT}/home`);
     log('按 Ctrl+C 停止服务');
   });
 
