@@ -135,6 +135,10 @@ body {
   color: var(--muted);
 }
 
+.scene-switcher[hidden] {
+  display: none;
+}
+
 .scene-switcher {
   display: flex;
   align-items: center;

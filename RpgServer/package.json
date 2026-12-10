@@ -2,7 +2,7 @@
   "name": "reverie-scene-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Multi-scene Generative Agents RPG scene server: village, compact home, semantic tile tagging, per-agent perception engine, and live visualization.",
+  "description": "Multi-scene-capable Generative Agents RPG scene server, currently focused on the compact two-bedroom home scene.",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {

@@ -603,17 +603,15 @@ function createRequestHandler(scenes, defaultSceneId) {
         return;
       }
 
-      // 方便的短链接：/home、/village 直接进入对应场景。
-      if (pathname === '/home' || pathname === '/village') {
+      // 方便的短链接：/<scene-id> 直接进入对应场景（如 /home）。
+      if (pathname.length > 1 && !pathname.slice(1).includes('/')) {
         const id = pathname.slice(1);
-        if (!scenes.has(id)) {
-          sendText(res, 404, `Unknown scene: ${id}`);
+        if (scenes.has(id)) {
+          res.statusCode = 302;
+          res.setHeader('Location', `/?scene=${encodeURIComponent(id)}`);
+          res.end();
           return;
         }
-        res.statusCode = 302;
-        res.setHeader('Location', `/?scene=${encodeURIComponent(id)}`);
-        res.end();
-        return;
       }
 
       if (pathname === '/' || pathname === '/index.html') {

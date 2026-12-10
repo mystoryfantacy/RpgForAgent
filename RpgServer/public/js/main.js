@@ -11,6 +11,7 @@
     sceneSubtitle: document.getElementById('scene-subtitle'),
     sceneDescription: document.getElementById('scene-description'),
     sceneSelect: document.getElementById('scene-select'),
+    sceneSwitcher: document.getElementById('scene-switcher'),
     loadingTitle: document.querySelector('.loading-title'),
     loadingDetail: document.getElementById('loading-detail'),
     progressBar: document.getElementById('progress-bar'),
@@ -81,6 +82,8 @@
   function renderSceneSwitcher(data) {
     if (!dom.sceneSelect) return;
     const scenes = Array.isArray(data.availableScenes) ? data.availableScenes : [];
+    // 多场景框架保留：只有一个场景时隐藏下拉框，新增场景后自动出现。
+    if (dom.sceneSwitcher) dom.sceneSwitcher.hidden = scenes.length <= 1;
     dom.sceneSelect.replaceChildren();
     for (const scene of scenes) {
       const option = document.createElement('option');

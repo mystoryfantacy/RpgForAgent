@@ -11,6 +11,7 @@ const {
   bearingOf,
 } = require(path.join(__dirname, '..', 'public', 'js', 'perception-engine.js'));
 
+// village 场景当前未注册，但保留其 maze 作为感知引擎的“真实大图”回归素材。
 const MAZE_FILE = path.join(
   __dirname,
   '..',

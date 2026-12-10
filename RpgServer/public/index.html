@@ -3,24 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>小镇漫游 · Reverie</title>
-  <meta name="description" content="Generative Agents 小镇场景 · 方向键漫游、语义地图与 Agent 感知引擎可视化">
+  <title>云栖小屋 · Reverie</title>
+  <meta name="description" content="云栖小屋 · 两室一厅一卫的 Generative Agents 室内场景，支持方向键漫游、语义地图与感知引擎可视化">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316211a'/%3E%3Cpath d='M20 48V16h14a10 10 0 0 1 0 20h-6l12 12h-9L20 36' fill='none' stroke='%238ef2a6' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
   <div id="app">
-    <div id="game-container" aria-label="小镇场景"></div>
+    <div id="game-container" aria-label="云栖小屋场景"></div>
 
     <header class="hud hud-top-left">
       <div class="brand panel">
         <span class="brand-mark">R</span>
         <div class="brand-text">
-          <h1><span id="scene-title">小镇漫游</span> <small id="scene-subtitle">Reverie</small></h1>
-          <p id="scene-description">点击地图中的角色或底部头像选中，使用方向键自由行走。</p>
+          <h1><span id="scene-title">云栖小屋</span> <small id="scene-subtitle">两室一厅一卫 · 2 位居民</small></h1>
+          <p id="scene-description">住着插画师林晚和独立开发者江屿，点击角色即可用方向键自由行走。</p>
         </div>
       </div>
-      <div class="scene-switcher panel">
+      <div class="scene-switcher panel" id="scene-switcher" hidden>
         <label for="scene-select">场景</label>
         <select id="scene-select" aria-label="切换场景"></select>
       </div>
@@ -140,7 +140,7 @@
     <div id="loading" class="loading">
       <div class="loading-inner">
         <div class="loading-logo">R</div>
-        <div class="loading-title">正在载入小镇…</div>
+        <div class="loading-title">正在载入云栖小屋…</div>
         <div class="progress"><div id="progress-bar"></div></div>
         <div id="loading-detail" class="loading-detail">准备场景资源</div>
       </div>
