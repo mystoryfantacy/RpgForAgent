@@ -21,11 +21,20 @@ const { PerceptionEngine } = require(path.join(
   'js',
   'perception-engine.js',
 ));
-const { SceneTriggerEngine } = require(path.join(
+const {
+  SceneTriggerEngine,
+  validateScene,
+} = require(path.join(
   __dirname,
   'public',
   'js',
   'scene-engine.js',
+));
+const SceneModel = require(path.join(
+  __dirname,
+  'public',
+  'js',
+  'scene-model.js',
 ));
 
 const ROOT = __dirname;
@@ -34,6 +43,9 @@ const SCENES_DIR = path.join(ROOT, 'scenes');
 
 const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '127.0.0.1';
+const EDITOR_TOKEN = String(process.env.EDITOR_TOKEN || '').trim();
+const MAX_JSON_BODY = 16 * 1024 * 1024;
+const ASSET_IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 
 const MIME_TYPES = {
   '.html': 'text/html',
@@ -137,6 +149,342 @@ function resolvePublicPath(urlPath) {
   return filePath;
 }
 
+function sceneAssetDir(config) {
+  if (!assertSafeSceneId(config && config.assetsDir)) {
+    throw new Error(`非法 assetsDir: ${config && config.assetsDir}`);
+  }
+  return path.join(PUBLIC_DIR, 'assets', config.assetsDir);
+}
+
+function sceneFiles(config) {
+  const root = sceneAssetDir(config);
+  return {
+    root,
+    semantic: path.join(root, config.semantic || 'scene.json'),
+    tilemap: path.join(root, config.tilemap || 'tilemap/tilemap.json'),
+    physics: path.join(root, config.physics || 'physics.json'),
+    interactions: path.join(root, config.interactions || 'interactions.mjs'),
+    agents: path.join(root, config.agentsDir || 'agents'),
+    config: path.join(SCENES_DIR, `${config.id}.json`),
+  };
+}
+
+function readJsonBody(req, limit = MAX_JSON_BODY) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(Object.assign(new Error('请求体过大'), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8');
+      if (!text.trim()) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(text));
+      } catch (err) {
+        reject(Object.assign(new Error(`请求体不是合法 JSON: ${err.message}`), { statusCode: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+async function writeFileAtomic(file, content) {
+  await fsp.mkdir(path.dirname(file), { recursive: true });
+  const temp = `${file}.tmp-${process.pid}-${Date.now()}`;
+  await fsp.writeFile(temp, content, 'utf8');
+  await fsp.rename(temp, file);
+}
+
+function editorTokenMatches(req) {
+  if (!EDITOR_TOKEN) return false;
+  const header = String(req.headers['x-editor-token'] || '');
+  if (header === EDITOR_TOKEN) return true;
+  try {
+    const parsed = new URL(req.url, 'http://localhost');
+    return parsed.searchParams.get('token') === EDITOR_TOKEN;
+  } catch {
+    return false;
+  }
+}
+
+function editorCapabilities(config, req) {
+  const published = config.status === 'published' || config.published === true;
+  const tokenOk = editorTokenMatches(req);
+  let canEdit;
+  let reason = '';
+  if (EDITOR_TOKEN) {
+    canEdit = tokenOk;
+    if (!canEdit) reason = '需要 EDITOR_TOKEN 才能修改场景';
+  } else if (published) {
+    canEdit = false;
+    reason = '已发布场景为只读；设置 EDITOR_TOKEN 环境变量后可用令牌解锁编辑';
+  } else {
+    canEdit = true;
+  }
+  return {
+    canEdit,
+    published,
+    tokenRequired: Boolean(EDITOR_TOKEN),
+    tokenOk,
+    reason,
+  };
+}
+
+async function readTextIfExists(file) {
+  try {
+    return await fsp.readFile(file, 'utf8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
+async function readJsonIfExists(file) {
+  const text = await readTextIfExists(file);
+  if (text === null) return null;
+  return JSON.parse(text);
+}
+
+async function loadImageSize(file) {
+  try {
+    const handle = await fsp.open(file, 'r');
+    try {
+      const buffer = Buffer.alloc(32);
+      const { bytesRead } = await handle.read(buffer, 0, 32, 0);
+      if (bytesRead >= 24 && buffer.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+        return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+      }
+      if (bytesRead >= 4 && buffer[0] === 0xff && buffer[1] === 0xd8) {
+        // JPEG：扫描 SOF 标记取尺寸。
+        const data = await fsp.readFile(file);
+        let offset = 2;
+        while (offset + 9 < data.length) {
+          if (data[offset] !== 0xff) break;
+          const marker = data[offset + 1];
+          const length = data.readUInt16BE(offset + 2);
+          if (marker >= 0xc0 && marker <= 0xc3) {
+            return { width: data.readUInt16BE(offset + 7), height: data.readUInt16BE(offset + 5) };
+          }
+          offset += 2 + length;
+        }
+      }
+      return { width: 0, height: 0 };
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return { width: 0, height: 0 };
+  }
+}
+
+async function listAssetImages() {
+  const assetsRoot = path.join(PUBLIC_DIR, 'assets');
+  const results = [];
+  async function walk(dir) {
+    let entries;
+    try {
+      entries = await fsp.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules') continue;
+        await walk(file);
+      } else if (entry.isFile() && ASSET_IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+        const relative = path.relative(PUBLIC_DIR, file).split(path.sep).join('/');
+        const stat = await fsp.stat(file);
+        const size = await loadImageSize(file);
+        results.push({
+          url: `/${relative}`,
+          name: entry.name,
+          path: relative,
+          bytes: stat.size,
+          width: size.width,
+          height: size.height,
+        });
+      }
+    }
+  }
+  await walk(assetsRoot);
+  results.sort((a, b) => a.path.localeCompare(b.path));
+  return results;
+}
+
+/** 把编辑器提交的脚本编译一次，确认它导出触发器函数。 */
+async function loadScriptModuleFromText(text, label = 'interactions') {
+  if (typeof text !== 'string') throw new Error('脚本内容必须是字符串');
+  if (text.length > 2 * 1024 * 1024) throw new Error('脚本超过 2MB 限制');
+  const encoded = Buffer.from(text, 'utf8').toString('base64');
+  const url = `data:text/javascript;base64,${encoded}#${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  try {
+    return await import(url);
+  } catch (err) {
+    throw new Error(`${label} 编译失败: ${err.message}`);
+  }
+}
+
+function moduleHandlers(module) {
+  return (module && (module.default || module)) || {};
+}
+
+async function buildEditorProject(config, scene, req) {
+  const files = sceneFiles(config);
+  const [tilemap, physics, script] = await Promise.all([
+    readJsonIfExists(files.tilemap),
+    readJsonIfExists(files.physics),
+    readTextIfExists(files.interactions),
+  ]);
+  const attributeSchema = JSON.parse(
+    await fsp.readFile(resolvePublicPath(config.attributeSchema || '/schemas/default_attrs_v1.json'), 'utf8'),
+  );
+  const perceptionConfig = JSON.parse(
+    await fsp.readFile(resolvePublicPath(config.perceptionConfig || '/schemas/perception_config.json'), 'utf8'),
+  );
+  const images = await listAssetImages();
+  const capabilities = editorCapabilities(config, req);
+  const project = SceneModel.normalizeProject({
+    config,
+    scene,
+    tilemap,
+    physics,
+    script: script === null ? SceneModel.DEFAULT_SCRIPT : script,
+    agents: [],
+    schema: attributeSchema,
+    perceptionConfig,
+    capabilities,
+    assets: { images },
+  });
+  return project;
+}
+
+function sceneListFor(scenes, defaultSceneId) {
+  return [...scenes.values()].map(({ scene }) => ({
+    id: scene.id,
+    name: scene.name,
+    subtitle: scene.subtitle,
+    description: scene.description,
+    published: Boolean(scene.published),
+    status: scene.status || (scene.published ? 'published' : 'draft'),
+    isDefault: scene.id === defaultSceneId,
+  }));
+}
+
+function refreshAvailableScenes(scenes, defaultSceneId) {
+  const list = sceneListFor(scenes, defaultSceneId);
+  for (const { scene } of scenes.values()) {
+    scene.availableScenes = list;
+  }
+  return list;
+}
+
+async function loadRawProject(config) {
+  const files = sceneFiles(config);
+  const [scene, tilemap, physics, script] = await Promise.all([
+    readJsonIfExists(files.semantic),
+    readJsonIfExists(files.tilemap),
+    readJsonIfExists(files.physics),
+    readTextIfExists(files.interactions),
+  ]);
+  if (!scene) throw new Error(`场景语义文件不存在: ${files.semantic}`);
+  const attributeSchema = JSON.parse(
+    await fsp.readFile(resolvePublicPath(config.attributeSchema || '/schemas/default_attrs_v1.json'), 'utf8'),
+  );
+  const perceptionConfig = JSON.parse(
+    await fsp.readFile(resolvePublicPath(config.perceptionConfig || '/schemas/perception_config.json'), 'utf8'),
+  );
+  return { scene, tilemap, physics, script, attributeSchema, perceptionConfig };
+}
+
+async function validateScriptAgainstScene(script, scene) {
+  const module = await loadScriptModuleFromText(script, 'interactions.mjs');
+  const handlers = moduleHandlers(module);
+  const missing = [];
+  for (const [key, fnName] of Object.entries(scene.triggers || {})) {
+    if (typeof handlers[fnName] !== 'function') {
+      missing.push(`${key} -> ${fnName}`);
+    }
+  }
+  if (missing.length > 0) {
+    throw Object.assign(new Error(`触发器缺少脚本函数: ${missing.join(', ')}`), {
+      statusCode: 422,
+      missing,
+    });
+  }
+  return { module, handlers };
+}
+
+async function writeProjectToDisk(doc, overrides = {}) {
+  const config = { ...doc.toConfig(), ...overrides };
+  const files = sceneFiles(config);
+  const scene = doc.toSceneJson();
+  const tilemap = doc.toTilemapJson();
+  const physics = doc.toPhysicsJson();
+  await writeFileAtomic(files.semantic, `${JSON.stringify(scene, null, 2)}\n`);
+  await writeFileAtomic(files.tilemap, `${JSON.stringify(tilemap, null, 2)}\n`);
+  await writeFileAtomic(files.physics, `${JSON.stringify(physics, null, 2)}\n`);
+  await writeFileAtomic(files.interactions, doc.script);
+  await writeFileAtomic(files.config, `${JSON.stringify(config, null, 2)}\n`);
+  return {
+    config,
+    written: [
+      path.relative(ROOT, files.semantic),
+      path.relative(ROOT, files.tilemap),
+      path.relative(ROOT, files.physics),
+      path.relative(ROOT, files.interactions),
+      path.relative(ROOT, files.config),
+    ],
+  };
+}
+
+function normalizeEditorConfig(config, existing, overrides = {}) {
+  const published = existing.status === 'published' || existing.published === true;
+  return SceneModel.normalizeConfig({
+    ...config,
+    ...overrides,
+    id: existing.id,
+    assetsDir: existing.assetsDir,
+    isDefault: Boolean(existing.isDefault),
+    status: published ? 'published' : 'draft',
+    published,
+    source: existing.source || null,
+  }, null);
+}
+
+async function buildEditorDocument(sceneId, body, existing, raw) {
+  const config = normalizeEditorConfig(body.config || existing.config, existing.config);
+  const project = {
+    config,
+    scene: body.scene || raw.scene,
+    tilemap: body.tilemap || raw.tilemap,
+    physics: body.physics || raw.physics,
+    script: body.script === undefined ? raw.script : body.script,
+    agents: existing.scene ? existing.scene.agents : [],
+    schema: raw.attributeSchema,
+    perceptionConfig: raw.perceptionConfig,
+    capabilities: editorCapabilities(existing.config, { headers: {} }),
+  };
+  if (project.script === null || project.script === undefined) {
+    project.script = SceneModel.DEFAULT_SCRIPT;
+  }
+  if (!project.scene) throw new Error('缺少语义地图 scene.json');
+  if (!project.tilemap) throw new Error('缺少视觉地图 tilemap.json');
+  return new SceneModel.SceneDocument(project);
+}
+
+
+
 function createAgentRegistry() {
   const agents = new Map();
   return {
@@ -166,9 +514,31 @@ function createAgentRegistry() {
 async function buildScene(config) {
   const sceneAssetsDir = path.join(PUBLIC_DIR, 'assets', config.assetsDir);
   const semanticFile = path.join(sceneAssetsDir, config.semantic || 'scene.json');
+  const interactionFile = config.interactions
+    ? path.join(sceneAssetsDir, config.interactions)
+    : null;
   const agentsDir = path.join(sceneAssetsDir, config.agentsDir || 'agents');
 
-  const sceneJson = JSON.parse(await fsp.readFile(semanticFile, 'utf8'));
+  const rawSceneJson = JSON.parse(await fsp.readFile(semanticFile, 'utf8'));
+  const interactionScriptText = interactionFile ? await readTextIfExists(interactionFile) : null;
+  // 在内存里补齐语义图层与交互菜单元数据；落盘文件仍然保持紧凑格式。
+  const sceneJson = SceneModel.normalizeScene(
+    SceneModel.clone(rawSceneJson),
+    rawSceneJson.grid_meta && rawSceneJson.grid_meta.w,
+    rawSceneJson.grid_meta && rawSceneJson.grid_meta.h,
+    config.name,
+  );
+  SceneModel.enrichInteractionMeta(sceneJson, interactionScriptText);
+  const physicsFile = path.join(sceneAssetsDir, config.physics || 'physics.json');
+  let physicsJson = null;
+  try {
+    physicsJson = JSON.parse(await fsp.readFile(physicsFile, 'utf8'));
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      log(`场景 ${config.id} 的物理地图读取失败，将只使用语义碰撞: ${err.message}`);
+    }
+  }
+  const physics = SceneModel.normalizePhysics(physicsJson);
   const attributeSchemaFile = resolvePublicPath(
     config.attributeSchema || '/schemas/default_attrs_v1.json',
   );
@@ -241,8 +611,8 @@ async function buildScene(config) {
   const agentRegistry = createAgentRegistry();
   agentRegistry.setAgents(agents);
 
-  const interactionUrl = config.interactions
-    ? pathToFileURL(path.join(sceneAssetsDir, config.interactions)).href
+  const interactionUrl = interactionFile
+    ? `${pathToFileURL(interactionFile).href}?v=${Date.now()}`
     : null;
   const engine = new SceneTriggerEngine({
     attributeSchema,
@@ -257,7 +627,7 @@ async function buildScene(config) {
 
   const world = engine.world;
   const addresses = Object.create(null);
-  const collisionTiles = [];
+  const collisionSet = new Set();
   const roomCounts = new Map();
   let markCells = 0;
   let blockingCells = 0;
@@ -272,7 +642,7 @@ async function buildScene(config) {
         /[hv]/.test(String(tile.attributes.blk || '')),
       );
       const cellCollision = cell.instances.some((tile) => Boolean(tile.attributes.cln));
-      if (cellCollision) collisionTiles.push([x, y]);
+      if (cellCollision) collisionSet.add(`${x},${y}`);
       if (cellMarked) markCells += 1;
       if (cellBlocking) blockingCells += 1;
 
@@ -287,17 +657,26 @@ async function buildScene(config) {
     }
   }
 
+  // 物理地图里的形状同样进入运行时碰撞；与语义 cln 格合并去重。
+  const physicsCells = SceneModel.physicsBlockedCells(physics, world.width, world.height);
+  for (const key of physicsCells.keys()) collisionSet.add(key);
+  const collisionTiles = [...collisionSet].map((key) => key.split(',').map(Number));
   const collisions = mergeCollisionTiles(collisionTiles);
   const perception = new PerceptionEngine(world, perceptionConfig, {
     radius: Number(config.perception?.radius) || 7,
   });
 
   const assetsBase = `/assets/${config.assetsDir}`;
+  // 场景 JSON（尤其 tilemap）不使用长缓存；启动时加版本号，避免浏览器
+  // 继续使用旧的 Tiled 数据。
+  const assetVersion = Date.now();
   const scene = {
     id: config.id,
     name: config.name || config.id,
     subtitle: config.subtitle || '',
     description: config.description || '',
+    status: config.status === 'published' ? 'published' : 'draft',
+    published: config.status === 'published' || config.published === true,
     generatedAt: new Date().toISOString(),
     tileSize,
     mapWidth,
@@ -306,7 +685,7 @@ async function buildScene(config) {
     collisions,
     addresses,
     assets: {
-      tilemapUrl: `${assetsBase}/${config.tilemap || 'tilemap/tilemap.json'}`,
+      tilemapUrl: `${assetsBase}/${config.tilemap || 'tilemap/tilemap.json'}?v=${assetVersion}`,
       semanticUrl: `${assetsBase}/${config.semantic || 'scene.json'}`,
       schemaUrl: config.attributeSchema || '/schemas/default_attrs_v1.json',
       perceptionConfigUrl:
@@ -314,6 +693,7 @@ async function buildScene(config) {
       scriptUrl: config.interactions
         ? `${assetsBase}/${config.interactions}`
         : null,
+      physicsUrl: config.physics ? `${assetsBase}/${config.physics}?v=${assetVersion}` : null,
       spriteFramesUrl: config.spriteFrames || `${assetsBase}/agents/sprite.json`,
       tilesets: Array.isArray(config.tilesets) ? config.tilesets : [],
       renderLayers: Array.isArray(config.renderLayers) ? config.renderLayers : [],
@@ -340,9 +720,15 @@ async function buildScene(config) {
       radius: perception.defaultRadius,
       facingDefault: 'south',
     },
+    interactionMeta: sceneJson.interaction_meta || {},
+    physics: {
+      blockedCells: collisionTiles.length,
+      shapes: physics.shapes.length,
+      layers: physics.layers.map((layer) => ({ id: layer.id, name: layer.name, color: layer.color })),
+    },
   };
 
-  return { config, scene, perception, engine, sceneJson, world };
+  return { config, scene, perception, engine, sceneJson, physics, world };
 }
 
 /** 构建所有场景，并把场景列表附在每个 scene 数据上供前端切换。 */
@@ -379,6 +765,8 @@ async function buildAllScenes() {
     subtitle: scene.subtitle,
     description: scene.description,
     isDefault: scene.id === defaultSceneId,
+    published: Boolean(scene.published),
+    status: scene.status || (scene.published ? 'published' : 'draft'),
   }));
   for (const { scene } of scenes.values()) {
     scene.availableScenes = list;
@@ -461,9 +849,10 @@ async function serveStatic(req, res, pathname) {
 
   res.setHeader('Content-Type', isText ? `${contentType}; charset=utf-8` : contentType);
   res.setHeader('Last-Modified', stat.mtime.toUTCString());
+  const isJsonAsset = extension === '.json';
   res.setHeader(
     'Cache-Control',
-    filePath.startsWith(path.join(PUBLIC_DIR, 'assets'))
+    filePath.startsWith(path.join(PUBLIC_DIR, 'assets')) && !isJsonAsset
       ? 'public, max-age=3600'
       : 'no-cache',
   );
@@ -503,15 +892,39 @@ function parseInteger(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+async function createDefaultAgentFiles(targetDir, centerX, centerY) {
+  const sourceDir = path.join(PUBLIC_DIR, 'assets', 'home', 'agents', '林晚');
+  const agentDir = path.join(targetDir, 'agents', '探索者');
+  await fsp.mkdir(agentDir, { recursive: true });
+  for (const file of ['texture.png', 'portrait.png']) {
+    try {
+      await fsp.copyFile(path.join(sourceDir, file), path.join(agentDir, file));
+    } catch {
+      // 素材缺失时仍生成档案；玩家页会显示占位/报错，不影响编辑器。
+    }
+  }
+  const profile = {
+    name: '探索者',
+    coord: [centerX, centerY],
+    facing: 'south',
+    currently: '刚刚进入这个新场景，准备四处看看。',
+    scratch: {
+      age: null,
+      innate: '好奇、谨慎',
+      learned: '一个被放进新场景里的探索者，用来快速测试移动、碰撞、感知和交互。',
+      lifestyle: '白天探索，晚上整理见闻。',
+      daily_plan: '先熟悉环境，再寻找可以互动的物体。',
+    },
+    spatial: {
+      address: { living_area: [] },
+      tree: {},
+    },
+  };
+  await writeFileAtomic(path.join(agentDir, 'agent.json'), `${JSON.stringify(profile, null, 2)}\n`);
+}
+
 function createRequestHandler(scenes, defaultSceneId) {
-  const sceneList = () =>
-    [...scenes.values()].map(({ scene }) => ({
-      id: scene.id,
-      name: scene.name,
-      subtitle: scene.subtitle,
-      description: scene.description,
-      isDefault: scene.id === defaultSceneId,
-    }));
+  const sceneList = () => sceneListFor(scenes, defaultSceneId);
 
   const resolveScene = (parsed) => {
     const requested = parsed.searchParams.get('scene');
@@ -526,12 +939,6 @@ function createRequestHandler(scenes, defaultSceneId) {
       }
     });
 
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      res.setHeader('Allow', 'GET, HEAD');
-      sendText(res, 405, 'Method Not Allowed');
-      return;
-    }
-
     let pathname;
     let parsed;
     try {
@@ -539,6 +946,13 @@ function createRequestHandler(scenes, defaultSceneId) {
       pathname = decodeURIComponent(parsed.pathname);
     } catch {
       sendText(res, 400, 'Bad Request');
+      return;
+    }
+
+    const isEditorApi = pathname.startsWith('/api/editor/');
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && isEditorApi)) {
+      res.setHeader('Allow', 'GET, HEAD, POST');
+      sendText(res, 405, 'Method Not Allowed');
       return;
     }
 
@@ -570,6 +984,322 @@ function createRequestHandler(scenes, defaultSceneId) {
           defaultScene: defaultSceneId,
           scenes: sceneList(),
         });
+        return;
+      }
+
+      // ---------------------------------------------------------------
+      // 场景编辑器 API
+      // ---------------------------------------------------------------
+
+      if (pathname === '/api/editor/scenes' && req.method !== 'POST') {
+        sendJson(req, res, {
+          defaultScene: defaultSceneId,
+          tokenRequired: Boolean(EDITOR_TOKEN),
+          scenes: sceneList().map((item) => {
+            const entry = scenes.get(item.id);
+            return {
+              ...item,
+              capabilities: entry ? editorCapabilities(entry.config, req) : { canEdit: false },
+            };
+          }),
+        });
+        return;
+      }
+
+      if (pathname === '/api/editor/scene' && req.method !== 'POST') {
+        if (!sceneEntry) {
+          sendJson(req, res, { error: 'no scene available' }, 503);
+          return;
+        }
+        const project = await buildEditorProject(sceneEntry.config, sceneEntry.sceneJson, req);
+        project.agents = sceneEntry.scene.agents;
+        project.sceneList = sceneList();
+        project.tokenRequired = Boolean(EDITOR_TOKEN);
+        sendJson(req, res, project);
+        return;
+      }
+
+      if (pathname === '/api/editor/assets' && req.method !== 'POST') {
+        sendJson(req, res, { images: await listAssetImages() });
+        return;
+      }
+
+      if (pathname === '/api/editor/bundle' && req.method !== 'POST') {
+        if (!sceneEntry) {
+          sendJson(req, res, { error: 'no scene available' }, 503);
+          return;
+        }
+        const project = await buildEditorProject(sceneEntry.config, sceneEntry.sceneJson, req);
+        project.agents = sceneEntry.scene.agents;
+        const bundle = new SceneModel.SceneDocument(project).toBundle();
+        res.setHeader('Content-Disposition', `attachment; filename="${sceneEntry.config.id}-scene-bundle.json"`);
+        sendJson(req, res, bundle);
+        return;
+      }
+
+      if (pathname === '/api/editor/validate' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const sceneId = String(body.sceneId || '');
+        const entry = scenes.get(sceneId);
+        if (!entry) {
+          sendJson(req, res, { error: `unknown scene: ${sceneId}` }, 404);
+          return;
+        }
+        let doc;
+        try {
+          const raw = await loadRawProject(entry.config);
+          doc = await buildEditorDocument(sceneId, body, entry, raw);
+        } catch (err) {
+          sendJson(req, res, { ok: false, errors: [err.message], warnings: [] }, 422);
+          return;
+        }
+        const validation = doc.validate({ validateScene });
+        let script = null;
+        if (validation.ok) {
+          try {
+            const checked = await validateScriptAgainstScene(doc.script, doc.toSceneJson());
+            script = {
+              ok: true,
+              functions: Object.keys(checked.handlers).filter((name) => typeof checked.handlers[name] === 'function'),
+            };
+          } catch (err) {
+            validation.errors.push(err.message);
+            validation.ok = false;
+            script = { ok: false, error: err.message };
+          }
+        }
+        sendJson(req, res, {
+          ok: validation.ok,
+          errors: validation.errors,
+          warnings: validation.warnings,
+          script,
+          stats: {
+            semanticLayers: doc.semanticLayers.length,
+            visualLayers: doc.visualLayers.length,
+            physicsLayers: doc.physicsLayers.length,
+            physicsShapes: doc.physics.shapes.length,
+            tiles: Object.keys(doc.scene.tiles).length,
+            objects: Object.keys(doc.scene.objects).length,
+          },
+        });
+        return;
+      }
+
+      if (pathname === '/api/editor/save' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const sceneId = String(body.sceneId || '');
+        const entry = scenes.get(sceneId);
+        if (!entry) {
+          sendJson(req, res, { error: `unknown scene: ${sceneId}` }, 404);
+          return;
+        }
+        const capabilities = editorCapabilities(entry.config, req);
+        if (!capabilities.canEdit) {
+          sendJson(req, res, { error: capabilities.reason || '场景为只读', capabilities }, 403);
+          return;
+        }
+        const raw = await loadRawProject(entry.config);
+        let doc;
+        try {
+          doc = await buildEditorDocument(sceneId, body, entry, raw);
+        } catch (err) {
+          sendJson(req, res, { ok: false, errors: [err.message], warnings: [] }, 422);
+          return;
+        }
+        const validation = doc.validate({ validateScene });
+        if (!validation.ok) {
+          sendJson(req, res, { ok: false, errors: validation.errors, warnings: validation.warnings }, 422);
+          return;
+        }
+        try {
+          await validateScriptAgainstScene(doc.script, doc.toSceneJson());
+        } catch (err) {
+          sendJson(req, res, { ok: false, errors: [err.message], warnings: validation.warnings }, 422);
+          return;
+        }
+
+        const published = entry.config.status === 'published' || entry.config.published === true;
+        const result = await writeProjectToDisk(doc, {
+          id: entry.config.id,
+          assetsDir: entry.config.assetsDir,
+          isDefault: Boolean(entry.config.isDefault),
+          status: published ? 'published' : 'draft',
+          published,
+          source: entry.config.source || null,
+        });
+        let built;
+        try {
+          built = await buildScene(result.config);
+        } catch (err) {
+          // 构建失败时把旧文件写回去，避免留下半坏的状态。
+          await writeFileAtomic(path.join(sceneAssetDir(entry.config), entry.config.semantic || 'scene.json'), `${JSON.stringify(raw.scene, null, 2)}\n`);
+          await writeFileAtomic(path.join(sceneAssetDir(entry.config), entry.config.tilemap || 'tilemap/tilemap.json'), `${JSON.stringify(raw.tilemap, null, 2)}\n`);
+          if (raw.physics) {
+            await writeFileAtomic(path.join(sceneAssetDir(entry.config), entry.config.physics || 'physics.json'), `${JSON.stringify(raw.physics, null, 2)}\n`);
+          }
+          if (raw.script !== null) {
+            await writeFileAtomic(path.join(sceneAssetDir(entry.config), entry.config.interactions || 'interactions.mjs'), raw.script);
+          }
+          await writeFileAtomic(
+            path.join(SCENES_DIR, `${entry.config.id}.json`),
+            `${JSON.stringify(entry.config, null, 2)}\n`,
+          );
+          sendJson(req, res, { ok: false, errors: [`场景重建失败，已回滚: ${err.message}`], warnings: validation.warnings }, 500);
+          return;
+        }
+        scenes.set(sceneId, built);
+        refreshAvailableScenes(scenes, defaultSceneId);
+        sendJson(req, res, {
+          ok: true,
+          sceneId,
+          files: result.written,
+          warnings: validation.warnings,
+          capabilities: editorCapabilities(result.config, req),
+          stats: built.scene.stats,
+          savedAt: new Date().toISOString(),
+        });
+        return;
+      }
+
+      if (pathname === '/api/editor/publish' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const sceneId = String(body.sceneId || '');
+        const entry = scenes.get(sceneId);
+        if (!entry) {
+          sendJson(req, res, { error: `unknown scene: ${sceneId}` }, 404);
+          return;
+        }
+        const capabilities = editorCapabilities(entry.config, req);
+        if (!capabilities.canEdit) {
+          sendJson(req, res, { error: capabilities.reason || '场景为只读', capabilities }, 403);
+          return;
+        }
+        const published = Boolean(body.published);
+        const config = {
+          ...entry.config,
+          status: published ? 'published' : 'draft',
+          published,
+        };
+        await writeFileAtomic(path.join(SCENES_DIR, `${sceneId}.json`), `${JSON.stringify(config, null, 2)}\n`);
+        const built = await buildScene(config);
+        scenes.set(sceneId, built);
+        refreshAvailableScenes(scenes, defaultSceneId);
+        sendJson(req, res, {
+          ok: true,
+          sceneId,
+          published,
+          capabilities: editorCapabilities(config, req),
+        });
+        return;
+      }
+
+      if (pathname === '/api/editor/create' && req.method === 'POST') {
+        if (EDITOR_TOKEN && !editorTokenMatches(req)) {
+          sendJson(req, res, { error: '需要 EDITOR_TOKEN 才能新建场景' }, 403);
+          return;
+        }
+        const body = await readJsonBody(req);
+        const id = String(body.id || '').trim();
+        if (!assertSafeSceneId(id)) {
+          sendJson(req, res, { error: '场景 id 只能包含字母、数字、下划线和短横线' }, 400);
+          return;
+        }
+        if (scenes.has(id)) {
+          sendJson(req, res, { error: `场景已存在: ${id}` }, 409);
+          return;
+        }
+        const targetDir = path.join(PUBLIC_DIR, 'assets', id);
+        try {
+          await fsp.access(targetDir);
+          sendJson(req, res, { error: `资源目录已存在: public/assets/${id}` }, 409);
+          return;
+        } catch {
+          // 目录不存在，可以创建。
+        }
+
+        let project;
+        try {
+          if (body.copyFrom) {
+            const source = scenes.get(String(body.copyFrom));
+            if (!source) {
+              sendJson(req, res, { error: `复制源场景不存在: ${body.copyFrom}` }, 404);
+              return;
+            }
+            const sourceDir = sceneAssetDir(source.config);
+            await fsp.cp(sourceDir, targetDir, { recursive: true, force: false, errorOnExist: true });
+            const raw = await loadRawProject(source.config);
+            project = SceneModel.normalizeProject({
+              config: {
+                ...source.config,
+                id,
+                name: String(body.name || source.config.name || id),
+                assetsDir: id,
+                status: 'draft',
+                published: false,
+                isDefault: false,
+                source: null,
+              },
+              scene: { ...raw.scene, scene_id: `${id}_01` },
+              tilemap: raw.tilemap,
+              physics: raw.physics,
+              script: raw.script,
+              agents: [],
+              schema: raw.attributeSchema,
+              perceptionConfig: raw.perceptionConfig,
+            });
+          } else {
+            project = SceneModel.createEmptyProject({
+              id,
+              name: String(body.name || id),
+              width: Number(body.width) || 20,
+              height: Number(body.height) || 15,
+            });
+            // 空白场景默认带一个探索者，方便直接进入玩家页/预览检查移动与感知。
+            project.config.agentOrder = ['探索者'];
+            const centerX = Math.floor(project.scene.grid_meta.w / 2);
+            const centerY = Math.floor(project.scene.grid_meta.h / 2);
+            project.agents = [{
+              id: '探索者',
+              name: '探索者',
+              coord: [centerX, centerY],
+              facing: 'south',
+              currently: '刚刚进入这个新场景，准备四处看看。',
+            }];
+            await createDefaultAgentFiles(targetDir, centerX, centerY);
+          }
+          const doc = new SceneModel.SceneDocument(project);
+          const validation = doc.validate({ validateScene });
+          if (!validation.ok) {
+            sendJson(req, res, { ok: false, errors: validation.errors, warnings: validation.warnings }, 422);
+            return;
+          }
+          await validateScriptAgainstScene(doc.script, doc.toSceneJson());
+          const result = await writeProjectToDisk(doc, {
+            id,
+            assetsDir: id,
+            status: 'draft',
+            published: false,
+            isDefault: false,
+            source: null,
+          });
+          const built = await buildScene(result.config);
+          scenes.set(id, built);
+          refreshAvailableScenes(scenes, defaultSceneId);
+          sendJson(req, res, {
+            ok: true,
+            sceneId: id,
+            files: result.written,
+            sceneList: sceneList(),
+            stats: built.scene.stats,
+          }, 201);
+        } catch (err) {
+          try {
+            await fsp.rm(targetDir, { recursive: true, force: true });
+          } catch {
+            // 清理失败不影响错误返回。
+          }
+          sendJson(req, res, { ok: false, errors: [err.message] }, 500);
+        }
         return;
       }
 
@@ -702,6 +1432,11 @@ function createRequestHandler(scenes, defaultSceneId) {
           res.end();
           return;
         }
+      }
+
+      if (pathname === '/editor' || pathname === '/editor/' || pathname === '/editor.html') {
+        await serveStatic(req, res, '/editor.html');
+        return;
       }
 
       if (pathname === '/' || pathname === '/index.html') {

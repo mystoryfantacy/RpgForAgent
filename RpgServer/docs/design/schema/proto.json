@@ -53,7 +53,10 @@
       "description": "物体原型库（仅记录非默认属性差异）",
       "additionalProperties": {
         "type": "object",
-        "required": ["name", "attributes"],
+        "required": [
+          "name",
+          "attributes"
+        ],
         "additionalProperties": false,
         "properties": {
           "name": {
@@ -65,7 +68,9 @@
           },
           "notes": {
             "type": "array",
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -75,7 +80,10 @@
       "description": "可拾取/可转移物品实例",
       "additionalProperties": {
         "type": "object",
-        "required": ["name", "container"],
+        "required": [
+          "name",
+          "container"
+        ],
         "additionalProperties": false,
         "properties": {
           "name": {
@@ -97,7 +105,10 @@
       "description": "Tile 实例定义，引用 object 原型并可覆盖属性或声明交互能力",
       "additionalProperties": {
         "type": "object",
-        "required": ["obj_id", "area"],
+        "required": [
+          "obj_id",
+          "area"
+        ],
         "additionalProperties": false,
         "properties": {
           "obj_id": {
@@ -123,7 +134,10 @@
     },
     "grid_meta": {
       "type": "object",
-      "required": ["w", "h"],
+      "required": [
+        "w",
+        "h"
+      ],
       "additionalProperties": false,
       "properties": {
         "w": {
@@ -143,14 +157,73 @@
       "additionalProperties": {
         "$ref": "#/$defs/gridLayerSpec"
       }
+    },
+    "semantic_layers": {
+      "type": "array",
+      "description": "语义图层，按从下到上顺序保存；grid 操作通过 layer 归属。",
+      "items": {
+        "$ref": "#/$defs/semanticLayer"
+      }
+    },
+    "cell_areas": {
+      "type": "object",
+      "description": "单格空间覆盖，优先于 tile.area。",
+      "propertyNames": {
+        "pattern": "^\\d+,\\d+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "interaction_meta": {
+      "type": "object",
+      "description": "触发器在预览/玩家菜单中的标题、描述和动作。",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "desc": {
+            "type": "string"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "action"
+              ],
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
     "coordPair": {
       "type": "array",
       "prefixItems": [
-        { "type": "integer", "minimum": 0 },
-        { "type": "integer", "minimum": 0 }
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
       ],
       "minItems": 2,
       "maxItems": 2,
@@ -168,40 +241,71 @@
       "description": "非默认值属性补丁映射",
       "additionalProperties": {
         "oneOf": [
-          { "type": "boolean" },
-          { "type": "integer" },
-          { "type": "string" },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "string"
+          },
           {
             "type": "array",
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           }
         ]
       }
     },
     "gridLayerSpec": {
       "oneOf": [
-        { "$ref": "#/$defs/sliceLayer" },
-        { "$ref": "#/$defs/enumLayer" },
-        { "$ref": "#/$defs/mapLayer" },
-        { "$ref": "#/$defs/flatLayer" }
+        {
+          "$ref": "#/$defs/sliceLayer"
+        },
+        {
+          "$ref": "#/$defs/enumLayer"
+        },
+        {
+          "$ref": "#/$defs/mapLayer"
+        },
+        {
+          "$ref": "#/$defs/flatLayer"
+        }
       ]
     },
     "sliceLayer": {
       "type": "object",
-      "required": ["type", "idx", "fill"],
+      "required": [
+        "type",
+        "idx",
+        "fill"
+      ],
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "slice" },
+        "type": {
+          "const": "slice"
+        },
         "idx": {
           "type": "object",
-          "required": ["x", "y"],
+          "required": [
+            "x",
+            "y"
+          ],
           "additionalProperties": false,
           "properties": {
             "x": {
               "type": "array",
               "prefixItems": [
-                { "type": "integer", "minimum": 0 },
-                { "type": "integer", "minimum": 1 }
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
               ],
               "minItems": 2,
               "maxItems": 2,
@@ -210,8 +314,14 @@
             "y": {
               "type": "array",
               "prefixItems": [
-                { "type": "integer", "minimum": 0 },
-                { "type": "integer", "minimum": 1 }
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
               ],
               "minItems": 2,
               "maxItems": 2,
@@ -219,52 +329,144 @@
             }
           }
         },
-        "fill": { "$ref": "#/$defs/tileIdList" }
+        "fill": {
+          "$ref": "#/$defs/tileIdList"
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "所属 semantic_layers.id"
+        }
       }
     },
     "enumLayer": {
       "type": "object",
-      "required": ["type", "idx", "fill"],
+      "required": [
+        "type",
+        "idx",
+        "fill"
+      ],
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "enum" },
+        "type": {
+          "const": "enum"
+        },
         "idx": {
           "type": "array",
-          "items": { "$ref": "#/$defs/coordPair" }
+          "items": {
+            "$ref": "#/$defs/coordPair"
+          }
         },
-        "fill": { "$ref": "#/$defs/tileIdList" }
+        "fill": {
+          "$ref": "#/$defs/tileIdList"
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "所属 semantic_layers.id"
+        }
       }
     },
     "mapLayer": {
       "type": "object",
-      "required": ["type", "map"],
+      "required": [
+        "type",
+        "map"
+      ],
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "map" },
+        "type": {
+          "const": "map"
+        },
         "map": {
           "type": "object",
           "propertyNames": {
             "pattern": "^\\d+,\\d+$"
           },
-          "additionalProperties": { "$ref": "#/$defs/tileIdList" }
+          "additionalProperties": {
+            "$ref": "#/$defs/tileIdList"
+          }
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "所属 semantic_layers.id"
         }
       }
     },
     "flatLayer": {
       "type": "object",
-      "required": ["type", "order", "fill"],
+      "required": [
+        "type",
+        "order",
+        "fill"
+      ],
       "additionalProperties": false,
       "properties": {
-        "type": { "const": "flat" },
+        "type": {
+          "const": "flat"
+        },
         "order": {
           "type": "string",
-          "enum": ["row_major_yx", "col_major_xy"]
+          "enum": [
+            "row_major_yx",
+            "col_major_xy"
+          ]
         },
         "fill": {
           "type": "array",
           "items": {
             "type": "array",
-            "items": { "$ref": "#/$defs/tileIdList" }
+            "items": {
+              "$ref": "#/$defs/tileIdList"
+            }
+          }
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "所属 semantic_layers.id"
+        }
+      }
+    },
+    "semanticLayer": {
+      "type": "object",
+      "required": [
+        "id",
+        "mode"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "slice",
+            "map",
+            "enum",
+            "flat"
+          ]
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "overrides": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^\\d+,\\d+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/tileIdList"
           }
         }
       }

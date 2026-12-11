@@ -22,6 +22,7 @@ const HOME_DIR = path.join(ROOT, 'public', 'assets', 'home');
 const VILLAGE_TILEMAP = path.join(VILLAGE_DIR, 'tilemap', 'tilemap.json');
 const VILLAGE_MAZE = path.join(VILLAGE_DIR, 'maze.json');
 const { convertMazeToScene } = require('./lib/convert-maze-to-scene.js');
+const SceneModel = require(path.join(__dirname, '..', 'public', 'js', 'scene-model.js'));
 
 /** 裁切窗口（含四周边墙与底部入口墙）。 */
 const CROP = Object.freeze({ x0: 86, y0: 64, w: 14, h: 13 });
@@ -466,11 +467,27 @@ function main() {
   const villageMaze = loadJson(VILLAGE_MAZE);
   const homeTilemap = cropTilemap(villageTilemap);
   const homeMaze = buildMaze(villageMaze);
-  const homeScene = convertMazeToScene(homeMaze, {
+  let homeScene = convertMazeToScene(homeMaze, {
     sceneId: 'home_01',
     version: '0.1.0',
     attributeSchemaName: 'default_attrs_v1',
   });
+  // 走一遍编辑器同一套规范化：补齐 semantic_layers / interaction_meta，
+  // 保证 npm run build:home 与编辑器保存出来的格式一致。
+  const homeConfig = loadJson(path.join(ROOT, 'scenes', 'home.json'));
+  const schema = loadJson(path.join(ROOT, 'public', 'schemas', 'default_attrs_v1.json'));
+  const perceptionConfig = loadJson(path.join(ROOT, 'public', 'schemas', 'perception_config.json'));
+  const script = fs.readFileSync(path.join(HOME_DIR, 'interactions.mjs'), 'utf8');
+  homeScene = SceneModel.normalizeProject({
+    config: homeConfig,
+    scene: homeScene,
+    tilemap: homeTilemap,
+    physics: null,
+    script,
+    schema,
+    perceptionConfig,
+    agents: [],
+  }).scene;
 
   if (homeMaze.tiles.length !== CROP.w * CROP.h) {
     fail(`maze 格子数异常：${homeMaze.tiles.length}`);

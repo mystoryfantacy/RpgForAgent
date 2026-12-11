@@ -1262,6 +1262,8 @@
           perceptionRadius: state.perception.radius,
         };
       },
+      getData: () => state.data,
+      getAgents: () => (state.data ? state.data.agents : []),
       selectAgent,
       stepSelection,
       getScene: () => state.scene,

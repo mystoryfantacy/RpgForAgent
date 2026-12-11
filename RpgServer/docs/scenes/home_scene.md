@@ -6,11 +6,13 @@
 
 - 入口：<http://127.0.0.1:3000/>（默认场景），或 <http://127.0.0.1:3000/home>
 - 多场景框架保留：新增场景后左上角「场景」下拉框会自动出现；当前只有 `home`，下拉框自动隐藏
-- 语义数据：`public/assets/home/scene.json`（compact scene）
+- 语义数据：`public/assets/home/scene.json`（compact scene + semantic_layers + interaction_meta）
+- 物理数据：`public/assets/home/physics.json`（默认 solid 层，当前没有手绘形状）
 - 交互脚本：`public/assets/home/interactions.mjs`
 - 地图画面：`public/assets/home/tilemap/tilemap.json`
 - 场景配置：`scenes/home.json`
 - 角色档案：`public/assets/home/agents/<角色名>/agent.json`
+- 编辑器：<http://127.0.0.1:3000/editor?scene=home>
 
 ![带 HUD 的云栖小屋](home_ui_preview.png)
 
@@ -78,6 +80,8 @@ npm run build:home
    - 给关键物补充短描述，例如“床铺得整整齐齐，枕头边放着一本书”；
    - 地面用 `slice` 按房间矩形铺满，墙/门/家具用 `map` 放置；同一格多物体按 `rlayer` 堆叠；
    - `affordances` 只使用 `mark`：房间锚点和关键物都可作为 Agent 的定位寻址目标；
+   - `semantic_layers` 把 28 个 grid 填充操作归为“区域填充 sl0（slice）”和“逐格放置 sl1（map）”两个语义图层；单格编辑会写入对应层的 `overrides`；
+   - `interaction_meta` 为 trg0..trg10 提供菜单标题、描述和动作（如坐下/打开/休息/查看），可由编辑器脚本面板修改；
    - 把裁切带进来的室外边缘封成碰撞，避免角色走到画面外的虚空里。
 
 生成结果可以直接提交到仓库；需要调整裁切范围或房间重命名时再跑一次脚本。
@@ -132,6 +136,7 @@ curl "http://127.0.0.1:3000/api/tile?scene=home&x=4&y=6"
 
 ## 6. 已知边界
 
-- 这是裁切场景，不是重新绘制的独立 Tiled 工程；如果要改墙体布局，最好回到 village 地图编辑后再重新裁切，或直接维护 `public/assets/home/tilemap/tilemap.json`。
-- 小屋的交互脚本是 `public/assets/home/interactions.mjs`，由 `scene-engine.js` 绑定到 `trg0..trg10`。`affordances` 目前只表示 `mark`（可定位寻址），交互行为由 `trg` + 脚本处理。
+- 这是裁切场景，不是重新绘制的独立 Tiled 工程；如果要改墙体布局，可以直接在编辑器里改视觉图层/语义图层/物理碰撞，或回到 village 地图编辑后重新裁切。
+- 小屋的交互脚本是 `public/assets/home/interactions.mjs`，由 `scene-engine.js` 绑定到 `trg0..trg10`。`affordances` 目前只表示 `mark`（可定位寻址），交互行为由 `trg` + 脚本 + `interaction_meta` 处理。
+- 物理地图当前只有默认 `solid` 层，没有手绘形状；小屋的碰撞主要来自语义 tile 的 `cln` 属性。可以在编辑器里新增物理层/形状来补充更精细的碰撞。
 - 顶部与底部的草地是裁切窗口带进来的室外像素；底部草地不可到达，顶部草地属于客厅边缘的视觉开口。

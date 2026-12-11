@@ -24,21 +24,53 @@
     "Foreground L2"
   ],
   "tilesets": [
-    { "name": "CuteRPG_Field_B", "url": "/assets/village/tilemap/CuteRPG_Field_B.png" },
-    { "name": "CuteRPG_Field_C", "url": "/assets/village/tilemap/CuteRPG_Field_C.png" },
-    { "name": "Room_Builder_32x32", "url": "/assets/village/tilemap/Room_Builder_32x32.png" },
-    { "name": "interiors_pt1", "url": "/assets/village/tilemap/interiors_pt1.png" },
-    { "name": "interiors_pt2", "url": "/assets/village/tilemap/interiors_pt2.png" },
-    { "name": "interiors_pt5", "url": "/assets/village/tilemap/interiors_pt5.png" }
+    {
+      "name": "CuteRPG_Field_B",
+      "url": "/assets/village/tilemap/CuteRPG_Field_B.png"
+    },
+    {
+      "name": "CuteRPG_Field_C",
+      "url": "/assets/village/tilemap/CuteRPG_Field_C.png"
+    },
+    {
+      "name": "Room_Builder_32x32",
+      "url": "/assets/village/tilemap/Room_Builder_32x32.png"
+    },
+    {
+      "name": "interiors_pt1",
+      "url": "/assets/village/tilemap/interiors_pt1.png"
+    },
+    {
+      "name": "interiors_pt2",
+      "url": "/assets/village/tilemap/interiors_pt2.png"
+    },
+    {
+      "name": "interiors_pt5",
+      "url": "/assets/village/tilemap/interiors_pt5.png"
+    }
   ],
-  "agentOrder": ["林晚", "江屿"],
+  "agentOrder": [
+    "林晚",
+    "江屿"
+  ],
   "autoZoom": true,
   "cameraBackground": "#101a14",
   "isDefault": true,
-  "perception": { "radius": 7 },
+  "perception": {
+    "radius": 7
+  },
   "source": {
     "map": "village",
     "building": "林氏家族的房子",
-    "crop": { "x": 86, "y": 64, "w": 14, "h": 13 }
-  }
+    "crop": {
+      "x": 86,
+      "y": 64,
+      "w": 14,
+      "h": 13
+    }
+  },
+  "physics": "physics.json",
+  "status": "draft",
+  "published": false,
+  "tileSize": 32
 }

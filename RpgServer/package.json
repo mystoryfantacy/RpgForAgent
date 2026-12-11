@@ -2,15 +2,17 @@
   "name": "reverie-scene-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Multi-scene-capable Generative Agents RPG scene server, currently focused on the compact two-bedroom home scene.",
+  "description": "Multi-scene-capable Generative Agents RPG scene server with a visual/physics/semantic scene editor and preview runtime.",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "tag": "node scripts/tag-maze.js",
-    "test": "node scripts/test-scene-engine.js && node scripts/test-home-scene.js && node scripts/test-perception.js",
-    "build:home": "node scripts/build-home-scene.js"
+    "test": "node scripts/test-scene-engine.js && node scripts/test-home-scene.js && node scripts/test-perception.js && node scripts/test-editor-model.js && node scripts/test-editor-api.js",
+    "build:home": "node scripts/build-home-scene.js",
+    "editor": "node server.js",
+    "test:editor": "node scripts/test-editor-model.js && node scripts/test-editor-api.js"
   },
   "engines": {
     "node": ">=18"

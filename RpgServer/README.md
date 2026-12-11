@@ -2,7 +2,19 @@
 
 这个项目是为了设计开发让 Agent 能参与的 RPG 游戏。
 
-当前服务只注册并启用一个可玩场景：**home · 云栖小屋**。它是一个 14×13 格、两室一厅一卫的室内小场景，住着插画师 **林晚** 和独立开发者 **江屿**，适合快速调试 Agent 的移动、语义感知与后续交互。
+当前服务注册一个可玩场景：**home · 云栖小屋**。它是一个 14×13 格、两室一厅一卫的室内小场景，住着插画师 **林晚** 和独立开发者 **江屿**，适合快速调试 Agent 的移动、语义感知与交互。
+
+在此基础上新增了通用场景编辑器 **Scene Studio**：
+
+- 视觉地图：图集切分、视觉图层、tile 画笔/矩形/油漆桶/擦除；
+- 物理地图：分层碰撞区域，支持矩形、多边形、圆形和碰撞矩阵；
+- 语义地图：分层的 `slice / map / enum / flat` 填充、单格多 tile 栈、垂直遮挡；
+- 空间树、object / tile 原型、触发器绑定；
+- 交互脚本编辑、编译校验和单触发器测试；
+- 独立预览模式：按格移动、实时感知、可交互内容菜单与交互结果；
+- 保存全部场景文件、导出 bundle、发布/只读保护。
+
+编辑器入口：<http://127.0.0.1:3000/editor>。玩家入口仍然是 <http://127.0.0.1:3000/>，玩家页面不加载编辑器代码。设计细节见 [docs/design/scene_editor.md](docs/design/scene_editor.md)。
 
 多场景框架仍然保留：`scenes/*.json` 注册表、`/api/scenes`、前端场景下拉框都可以继续使用；当注册的场景多于一个时，左上角会自动出现场景下拉框。village 不再作为可玩场景注册，但它的大地图、图集和角色贴图仍保留在 `public/assets/village/`，作为小屋的素材来源。
 
@@ -14,9 +26,13 @@
 - **两位 Agent**：林晚（插画师，客厅）和江屿（独立开发者，次卧），有独立人设、当前活动和空间归属。
 - **角色选择与移动**：点击角色、点击底部头像，或用 `Q` / `E` 切换；方向键 / `WASD` 自由行走，`Shift` 加速。
 - **固定全屋镜头**：小场景自动计算缩放并固定居中展示整张地图，不跟随角色滚动；按 `H` 可隐藏 HUD，按 `P` 打开感知面板。
-- **语义地图**：`scene.json` 使用 compact scene 格式（短 id + object/tile 原型 + slice/map 网格），只记录非默认属性；`affordances` 目前只用 `mark` 表示可定位寻址目标。
+- **语义地图**：`scene.json` 使用 compact scene 格式（短 id + object/tile 原型 + `semantic_layers` + `grid`），只记录非默认属性；新增单格 `overrides`、`cell_areas` 与 `interaction_meta`。
+- **物理地图**：`physics.json` 分层保存矩形/多边形/圆形碰撞区域与碰撞矩阵；带 `cln` 的语义 tile 通过 `col` 指定所属碰撞层。
 - **感知引擎**：以 Agent 为中心，按 `plv` 最大可见距离、`blk` 垂直/水平遮挡、`facing` 相对方位输出 `PerceptionSnapshot`，并提取 `landmarks` 目标地址。
-- **多场景框架**：`scenes/*.json` 声明地图、角色目录、图集与图层；当前只有 `home`，新增场景后左上角下拉框会自动出现。
+- **感知检查**：编辑器提供探针坐标、朝向、半径和感知结果面板；预览模式随角色移动实时刷新。
+- **交互脚本**：独立 `interactions.mjs`，支持在编辑器内编译、校验、绑定触发器并直接测试；预览/玩家页面都能看到可交互菜单。
+- **多场景框架**：`scenes/*.json` 声明地图、角色目录、图集与图层；可在编辑器里新建空白场景或复制现有场景。
+- **编辑/游玩分离**：编辑器代码只由 `/editor` 加载；玩家页面 `/` 不包含任何编辑器模块。已发布场景默认只读。
 - **独立运行**：Node.js 内置模块实现 HTTP 服务，无需安装任何 npm 依赖；Phaser 3.55.2 已放入 `public/vendor/`，不依赖 CDN。
 
 ## 快速开始
@@ -32,10 +48,20 @@ node server.js
 
 打开 <http://127.0.0.1:3000> 即可进入云栖小屋；也可以使用短链接 <http://127.0.0.1:3000/home>。
 
+打开 <http://127.0.0.1:3000/editor> 进入场景编辑器（草稿场景可直接编辑）。如果已经发布场景，需要令牌解锁编辑：
+
+```bash
+EDITOR_TOKEN=devtoken npm start
+# 访问 http://127.0.0.1:3000/editor?token=devtoken
+```
+
+玩家页面不会显示编辑器入口，也不会加载编辑器资源。
+
 可选命令：
 
 ```bash
-npm test            # scene-engine / compact scene / 感知引擎测试
+npm test            # scene-engine / compact scene / 感知 / 编辑器模型 / 编辑器 API
+npm run test:editor # 只跑编辑器模型与 API 测试
 npm run build:home  # 从 village 素材重新裁切并生成小屋的 tilemap + scene
 npm run tag         # 素材维护：重新生成 village 的语义标签词典（可选）
 ```
@@ -57,11 +83,39 @@ HOST=0.0.0.0 PORT=3000 npm start # 允许局域网访问
 | 点击底部头像 | 选中该角色 |
 | `Q` / `E` | 上一个 / 下一个角色 |
 | `P` | 打开 / 关闭感知面板 |
+| `F` | 打开 / 关闭附近可交互内容菜单 |
 | `H` | 隐藏 / 显示 HUD，方便全屏观察场景 |
 | `Esc` | 关闭感知面板 |
 | 鼠标滚轮、`+` / `−` 按钮 | 缩放镜头 |
 | `定位全屋` 按钮 | 镜头回到整张地图中心 |
 | `155%` 按钮 | 恢复默认缩放 |
+
+## 场景编辑器
+
+访问 <http://127.0.0.1:3000/editor>。编辑器分为“编辑”和“预览”两种模式，两者代码分离：
+
+![Scene Studio 编辑模式](docs/scenes/editor_preview.png)
+
+![Scene Studio 预览模式](docs/scenes/editor_play_preview.png)
+
+
+- **编辑模式**
+  - 视觉：选图层 → 切图集 → 选 tile → 画笔/矩形/油漆桶/擦除；
+  - 物理：选物理层 → 画矩形/多边形/圆形，右侧检查器可精确修改；碰撞矩阵决定哪些层互相阻挡；
+  - 语义：先在“图层”面板顶部的“语义画笔”下拉框选择要填充的 tile（也可在“物体”面板点击 tile 变体，会自动设为画笔），再选语义图层 → 语义笔/语义矩形放置；右侧检查器按“图层上→下、图层内 tile 上→下”显示每格栈，可增删/调序；
+  - 物体/空间：编辑 object、tile 变体、触发器绑定、空间树和单格空间覆盖；
+  - 脚本：编辑 `interactions.mjs`，编译校验，选择触发器和角色直接测试；
+  - 感知：放置探针，按朝向/半径计算感知快照。
+- **预览模式**
+  - 方向键 / WASD：方向与角色朝向不一致时先转向，不移动；再按同方向键（或松开再按）才开始移动；
+  - 移动按“格/秒”的速度平滑推进，不是一格格瞬移；松开方向键后会走完当前格，停在格子中心；
+  - 物理碰撞生效，实时显示感知可见层、遮挡、mark 地标；
+  - 显示附近可交互内容菜单，选择动作后查看返回值、状态变化和反馈；
+  - 顶部速度滑块可调移动速度。
+
+顶部按钮：撤销/重做、校验、导出 bundle、发布、保存。保存会写回 `scene.json`、`tilemap.json`、`physics.json`、`interactions.mjs` 和 `scenes/<id>.json`。
+
+> 已发布场景对普通玩家只读；需要继续编辑时用 `EDITOR_TOKEN=devtoken npm start` 启动，并带 `?token=devtoken` 或 `X-Editor-Token` 请求头访问。
 
 ## 目录结构
 
@@ -77,21 +131,31 @@ RpgServer/
 │   ├── tag-maze.js           # 素材维护：从 tilemap.json 生成 maze.json 语义标签
 │   ├── test-perception.js    # 新感知引擎测试
 │   ├── test-scene-engine.js  # hydration / runtime / 触发器测试
-│   └── test-home-scene.js    # 云栖小屋 compact scene 测试
+│   ├── test-home-scene.js    # 云栖小屋 compact scene 测试
+│   ├── test-editor-model.js  # 语义图层/override/碰撞/形状/空间/图集测试
+│   └── test-editor-api.js    # 编辑器读取/校验/保存/发布只读 API 测试
 ├── docs/
 │   ├── design/               # compact scene / 感知 / 触发器设计文档
 │   └── scenes/home_scene.md  # 云栖小屋场景说明
 ├── public/
-│   ├── index.html            # 页面骨架与 HUD
-│   ├── css/style.css         # 界面样式
+│   ├── index.html            # 玩家页面骨架与 HUD
+│   ├── editor.html           # 场景编辑器入口（Scene Studio）
+│   ├── css/style.css         # 玩家界面样式
+│   ├── css/play.css          # 玩家交互菜单样式
+│   ├── css/editor.css        # 编辑器样式
 │   ├── js/main.js            # Phaser 场景、选择、移动与场景切换
 │   ├── js/scene-engine.js    # compact scene 校验、hydration、触发器与 runtime
 │   ├── js/perception-engine.js # UMD 感知引擎（Node + 浏览器共用）
+│   ├── js/scene-model.js     # 编辑器/预览共享的纯数据模型
+│   ├── js/shared/            # 共享 Canvas 渲染与轻量运行时
+│   ├── js/editor/            # 仅编辑器加载的 UI / 画布 / 面板
+│   ├── js/preview/           # 编辑器草稿预览运行时
+│   ├── js/play/              # 玩家页交互菜单（不依赖编辑器）
 │   ├── schemas/              # default_attrs_v1 / perception_config
 │   ├── vendor/phaser.min.js  # Phaser 3.55.2
 │   └── assets/
 │       ├── village/          # 素材库：大地图、图集、角色贴图与语义数据
-│       └── home/             # 云栖小屋 tilemap、scene.json、交互脚本与 2 位角色
+│       └── home/             # 云栖小屋 tilemap、scene.json、physics.json、交互脚本与 2 位角色
 └── LICENSE
 ```
 
@@ -174,7 +238,15 @@ RpgServer/
 | `GET` | `/api/perception?agent=林晚&radius=7&format=text` | 返回纯文本感知 |
 | `GET` | `/api/tile?x=4&y=6` | 查看单个格子的完整语义标签；可加 `fromX`/`fromY` 返回视线检测 |
 | `GET` | `/api/health` | 健康检查（包含场景列表） |
-| `GET` | `/`、`/home` | 页面入口；`/home` 会 302 到 `/?scene=home` |
+| `GET` | `/api/editor/scenes` | 编辑器场景列表与 `canEdit` 能力 |
+| `GET` | `/api/editor/scene?scene=home` | 编辑器项目（config/scene/tilemap/physics/script/agents） |
+| `GET` | `/api/editor/bundle?scene=home` | 下载完整场景 bundle |
+| `POST` | `/api/editor/validate` | 校验未保存的项目 |
+| `POST` | `/api/editor/save` | 保存全部场景文件并重建缓存 |
+| `POST` | `/api/editor/publish` | 发布 / 取消发布 |
+| `POST` | `/api/editor/create` | 新建空白场景或复制现有场景 |
+| `GET` | `/`、`/home` | 玩家页面入口；`/home` 会 302 到 `/?scene=home` |
+| `GET` | `/editor` | 场景编辑器入口 |
 | `GET` | `/assets/*`、`/css/*`、`/js/*`、`/vendor/*` | 静态资源 |
 
 示例：

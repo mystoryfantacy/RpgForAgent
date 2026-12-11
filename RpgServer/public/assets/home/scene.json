@@ -47,7 +47,8 @@
   "objects": {
     "obj0": {
       "name": "室内地板",
-      "attributes": {}
+      "attributes": {},
+      "notes": []
     },
     "obj1": {
       "name": "墙壁",
@@ -56,14 +57,16 @@
         "plv": 3,
         "blk": "hv",
         "rlayer": 2
-      }
+      },
+      "notes": []
     },
     "obj2": {
       "name": "门洞",
       "attributes": {
         "plv": 2,
         "rlayer": 2
-      }
+      },
+      "notes": []
     },
     "obj3": {
       "name": "家具",
@@ -71,7 +74,8 @@
         "plv": 2,
         "blk": "v",
         "rlayer": 2
-      }
+      },
+      "notes": []
     },
     "obj4": {
       "name": "餐桌",
@@ -233,7 +237,8 @@
       "attributes": {
         "plv": 1,
         "rlayer": 1
-      }
+      },
+      "notes": []
     },
     "obj16": {
       "name": "客厅",
@@ -300,177 +305,219 @@
   "tiles": {
     "tl0": {
       "obj_id": "obj0",
-      "area": "zone1"
+      "area": "zone1",
+      "attributes": {},
+      "affordances": []
     },
     "tl1": {
       "obj_id": "obj0",
-      "area": "zone2"
+      "area": "zone2",
+      "attributes": {},
+      "affordances": []
     },
     "tl2": {
       "obj_id": "obj0",
-      "area": "zone3"
+      "area": "zone3",
+      "attributes": {},
+      "affordances": []
     },
     "tl3": {
       "obj_id": "obj0",
-      "area": "zone4"
+      "area": "zone4",
+      "attributes": {},
+      "affordances": []
     },
     "tl4": {
       "obj_id": "obj0",
-      "area": "zone5"
+      "area": "zone5",
+      "attributes": {},
+      "affordances": []
     },
     "tl5": {
       "obj_id": "obj0",
-      "area": "zone6"
+      "area": "zone6",
+      "attributes": {},
+      "affordances": []
     },
     "tl6": {
       "obj_id": "obj2",
       "area": "zone0",
       "attributes": {
         "cln": true
-      }
+      },
+      "affordances": []
     },
     "tl7": {
       "obj_id": "obj1",
-      "area": "zone0"
+      "area": "zone0",
+      "attributes": {},
+      "affordances": []
     },
     "tl8": {
       "obj_id": "obj3",
-      "area": "zone0"
+      "area": "zone0",
+      "attributes": {},
+      "affordances": []
     },
     "tl9": {
       "obj_id": "obj2",
-      "area": "zone0"
+      "area": "zone0",
+      "attributes": {},
+      "affordances": []
     },
     "tl10": {
       "obj_id": "obj3",
-      "area": "zone1"
+      "area": "zone1",
+      "attributes": {},
+      "affordances": []
     },
     "tl11": {
       "obj_id": "obj5",
       "area": "zone1",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl12": {
       "obj_id": "obj7",
       "area": "zone2",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl13": {
       "obj_id": "obj3",
       "area": "zone0",
       "attributes": {
         "cln": true
-      }
+      },
+      "affordances": []
     },
     "tl14": {
       "obj_id": "obj12",
       "area": "zone5",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl15": {
       "obj_id": "obj13",
       "area": "zone5",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl16": {
       "obj_id": "obj8",
       "area": "zone2",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl17": {
       "obj_id": "obj3",
       "area": "zone5",
       "attributes": {
         "cln": true
-      }
+      },
+      "affordances": []
     },
     "tl18": {
       "obj_id": "obj4",
       "area": "zone1",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl19": {
       "obj_id": "obj3",
       "area": "zone1",
       "attributes": {
         "cln": true
-      }
+      },
+      "affordances": []
     },
     "tl20": {
       "obj_id": "obj17",
       "area": "zone2",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl21": {
       "obj_id": "obj14",
       "area": "zone5",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl22": {
       "obj_id": "obj6",
       "area": "zone2",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl23": {
       "obj_id": "obj3",
-      "area": "zone5"
+      "area": "zone5",
+      "attributes": {},
+      "affordances": []
     },
     "tl24": {
       "obj_id": "obj1",
       "area": "zone0",
       "attributes": {
         "rlayer": 3
-      }
+      },
+      "affordances": []
     },
     "tl25": {
       "obj_id": "obj20",
       "area": "zone5",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl26": {
       "obj_id": "obj16",
       "area": "zone1",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl27": {
       "obj_id": "obj21",
       "area": "zone6",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl28": {
       "obj_id": "obj2",
       "area": "zone0",
       "attributes": {
         "rlayer": 3
-      }
+      },
+      "affordances": []
     },
     "tl29": {
       "obj_id": "obj3",
-      "area": "zone6"
+      "area": "zone6",
+      "attributes": {},
+      "affordances": []
     },
     "tl30": {
       "obj_id": "obj11",
@@ -487,36 +534,44 @@
       "area": "zone3",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl32": {
       "obj_id": "obj3",
-      "area": "zone3"
+      "area": "zone3",
+      "attributes": {},
+      "affordances": []
     },
     "tl33": {
       "obj_id": "obj3",
       "area": "zone3",
       "attributes": {
         "cln": true
-      }
+      },
+      "affordances": []
     },
     "tl34": {
       "obj_id": "obj3",
       "area": "zone4",
       "attributes": {
         "cln": true
-      }
+      },
+      "affordances": []
     },
     "tl35": {
       "obj_id": "obj3",
-      "area": "zone4"
+      "area": "zone4",
+      "attributes": {},
+      "affordances": []
     },
     "tl36": {
       "obj_id": "obj19",
       "area": "zone4",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl37": {
       "obj_id": "obj11",
@@ -533,35 +588,40 @@
       "area": "zone3",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl39": {
       "obj_id": "obj9",
       "area": "zone3",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl40": {
       "obj_id": "obj9",
       "area": "zone4",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl41": {
       "obj_id": "obj10",
       "area": "zone4",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl42": {
       "obj_id": "obj11",
       "area": "zone3",
       "affordances": [
         "mark"
-      ]
+      ],
+      "attributes": {}
     },
     "tl43": {
       "obj_id": "obj2",
@@ -569,14 +629,16 @@
       "attributes": {
         "cln": true,
         "rlayer": 3
-      }
+      },
+      "affordances": []
     },
     "tl44": {
       "obj_id": "obj15",
       "area": "zone0",
       "attributes": {
         "cln": true
-      }
+      },
+      "affordances": []
     }
   },
   "grid_meta": {
@@ -598,7 +660,8 @@
       },
       "fill": [
         "tl0"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g1": {
       "type": "slice",
@@ -614,7 +677,8 @@
       },
       "fill": [
         "tl0"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g2": {
       "type": "slice",
@@ -630,7 +694,8 @@
       },
       "fill": [
         "tl0"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g3": {
       "type": "slice",
@@ -646,7 +711,8 @@
       },
       "fill": [
         "tl0"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g4": {
       "type": "slice",
@@ -662,7 +728,8 @@
       },
       "fill": [
         "tl0"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g5": {
       "type": "slice",
@@ -678,7 +745,8 @@
       },
       "fill": [
         "tl0"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g6": {
       "type": "slice",
@@ -694,7 +762,8 @@
       },
       "fill": [
         "tl0"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g7": {
       "type": "slice",
@@ -710,7 +779,8 @@
       },
       "fill": [
         "tl1"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g8": {
       "type": "slice",
@@ -726,7 +796,8 @@
       },
       "fill": [
         "tl1"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g9": {
       "type": "slice",
@@ -742,7 +813,8 @@
       },
       "fill": [
         "tl1"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g10": {
       "type": "slice",
@@ -758,7 +830,8 @@
       },
       "fill": [
         "tl2"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g11": {
       "type": "slice",
@@ -774,7 +847,8 @@
       },
       "fill": [
         "tl2"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g12": {
       "type": "slice",
@@ -790,7 +864,8 @@
       },
       "fill": [
         "tl2"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g13": {
       "type": "slice",
@@ -806,7 +881,8 @@
       },
       "fill": [
         "tl3"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g14": {
       "type": "slice",
@@ -822,7 +898,8 @@
       },
       "fill": [
         "tl3"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g15": {
       "type": "slice",
@@ -838,7 +915,8 @@
       },
       "fill": [
         "tl3"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g16": {
       "type": "slice",
@@ -854,7 +932,8 @@
       },
       "fill": [
         "tl3"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g17": {
       "type": "slice",
@@ -870,7 +949,8 @@
       },
       "fill": [
         "tl4"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g18": {
       "type": "slice",
@@ -886,7 +966,8 @@
       },
       "fill": [
         "tl4"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g19": {
       "type": "slice",
@@ -902,7 +983,8 @@
       },
       "fill": [
         "tl4"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g20": {
       "type": "slice",
@@ -918,7 +1000,8 @@
       },
       "fill": [
         "tl4"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g21": {
       "type": "slice",
@@ -934,7 +1017,8 @@
       },
       "fill": [
         "tl5"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g22": {
       "type": "slice",
@@ -950,7 +1034,8 @@
       },
       "fill": [
         "tl5"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g23": {
       "type": "slice",
@@ -966,7 +1051,8 @@
       },
       "fill": [
         "tl5"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g24": {
       "type": "slice",
@@ -982,7 +1068,8 @@
       },
       "fill": [
         "tl5"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g25": {
       "type": "slice",
@@ -998,7 +1085,8 @@
       },
       "fill": [
         "tl5"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g26": {
       "type": "slice",
@@ -1014,7 +1102,8 @@
       },
       "fill": [
         "tl5"
-      ]
+      ],
+      "layer": "sl0"
     },
     "g27": {
       "type": "map",
@@ -1460,7 +1549,159 @@
         "13,12": [
           "tl24"
         ]
-      }
+      },
+      "layer": "sl1"
     }
-  }
+  },
+  "interaction_meta": {
+    "trg0": {
+      "label": "餐桌",
+      "desc": "桌面上摊着一张手绘草图，旁边放着两只杯子。",
+      "actions": [
+        {
+          "action": "sit",
+          "label": "坐下"
+        },
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg1": {
+      "label": "置物架",
+      "desc": "置物架上排着书、颜料盒和一盆小绿植。",
+      "actions": [
+        {
+          "action": "take",
+          "label": "拿取"
+        },
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg2": {
+      "label": "冰箱",
+      "desc": "冰箱门上贴着几张便签和超市优惠券。",
+      "actions": [
+        {
+          "action": "open",
+          "label": "打开"
+        },
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg3": {
+      "label": "水槽",
+      "desc": "水槽里没有积碗，龙头还在滴水。",
+      "actions": [
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg4": {
+      "label": "灶台",
+      "desc": "灶台擦得很干净，旁边挂着两只锅。",
+      "actions": [
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg5": {
+      "label": "床",
+      "desc": "床铺得整整齐齐，枕头边放着一本书。",
+      "actions": [
+        {
+          "action": "rest",
+          "label": "休息"
+        },
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg6": {
+      "label": "书桌",
+      "desc": "书桌上摊着未完成的稿子和一支笔。",
+      "actions": [
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg7": {
+      "label": "衣柜",
+      "desc": "衣柜门半掩着，露出叠好的毛衣。",
+      "actions": [
+        {
+          "action": "open",
+          "label": "打开"
+        },
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg8": {
+      "label": "马桶",
+      "desc": "马桶盖合着，旁边放着清洁刷。",
+      "actions": [
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg9": {
+      "label": "洗手池",
+      "desc": "镜子前的洗手池摆着两个漱口杯。",
+      "actions": [
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    },
+    "trg10": {
+      "label": "淋浴",
+      "desc": "淋浴间的玻璃上蒙着一层水汽。",
+      "actions": [
+        {
+          "action": "inspect",
+          "label": "查看"
+        }
+      ]
+    }
+  },
+  "cell_areas": {},
+  "semantic_layers": [
+    {
+      "id": "sl0",
+      "name": "区域填充 1",
+      "mode": "slice",
+      "order": 0,
+      "visible": true,
+      "overrides": {}
+    },
+    {
+      "id": "sl1",
+      "name": "逐格放置 2",
+      "mode": "map",
+      "order": 1,
+      "visible": true,
+      "overrides": {}
+    }
+  ]
 }

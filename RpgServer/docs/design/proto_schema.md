@@ -54,3 +54,56 @@
 * `context.tile` 与 `context.pos`：当前被触发的 Tile 实例及 `(x, y)` 坐标。
 * `context.agent`：当前执行触发动作的 Agent 实例。
 * `context.mutate` / `context.emit`：触发器用于修改世界状态、记录变更日志并推进状态版本号（`seq`）的方法。
+
+---
+
+### 三、编辑器扩展（scene_editor 起）
+
+在原有 compact scene 之上，场景编辑器增加了以下可选字段，旧场景可以继续不带这些字段加载：
+
+1. **`semantic_layers[]`**：语义图层元数据，按从下到上排序：
+   ```json
+   { "id": "sl0", "name": "地面", "mode": "slice", "order": 0, "visible": true, "overrides": { "2,3": ["tl0"] } }
+   ```
+   `grid` 的每个填充操作通过 `layer` 指向所属语义图层。`overrides` 用于单格覆盖；存在键（包括空数组）时以覆盖值为准。
+
+2. **`cell_areas`**：单格空间覆盖：
+   ```json
+   { "cell_areas": { "4,6": "zone1" } }
+   ```
+   优先于 tile 自身的 `area`。
+
+3. **`interaction_meta`**：触发器的预览菜单元数据：
+   ```json
+   {
+     "trg0": {
+       "label": "餐桌",
+       "desc": "桌面上摊着一张手绘草图。",
+       "actions": [{ "action": "sit", "label": "坐下" }, { "action": "inspect", "label": "查看" }]
+     }
+   }
+   ```
+
+4. **共享属性 `col`**：碰撞层 id（字符串）。当 tile/object 的 `cln=true` 时，`col` 决定它属于哪个物理层；为空时使用 `physics.default_layer`。
+
+5. **`physics.json`**：独立物理地图文件：
+   ```json
+   {
+     "schema_version": "1.0.0",
+     "default_layer": "solid",
+     "layers": [{ "id": "solid", "name": "实体碰撞", "order": 0, "collides_with": ["solid", "furniture"] }],
+     "shapes": [
+       { "id": "ps0", "layer": "solid", "type": "rect", "x": 2, "y": 3, "w": 2, "h": 1, "enabled": true },
+       { "id": "ps1", "layer": "solid", "type": "polygon", "points": [[5, 5], [6, 5], [6, 7]] },
+       { "id": "ps2", "layer": "solid", "type": "circle", "x": 8.5, "y": 4.5, "radius": 0.5 }
+     ]
+   }
+   ```
+
+Hydration 顺序相应扩展为：
+
+1. 校验 scene / semantic_layers / overrides / cell_areas / interaction_meta；
+2. 按 `order` 从下到上遍历语义图层；
+3. 对每个图层展开其 `grid` 操作，再应用该层的 `overrides`；
+4. 把每个图层的格子栈按顺序追加到 `cells[y][x]`，从而让感知从顶到底时先扫上层、再扫同层栈顶；
+5. 物理形状单独栅格化，与 `cln` tile 一起参与放置/移动碰撞检查。

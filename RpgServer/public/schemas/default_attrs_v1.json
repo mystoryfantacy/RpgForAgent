@@ -5,5 +5,6 @@
   "blk": { "type": "enum", "values": ["none", "h", "v", "hv"], "default": "none" },
   "rlayer": { "type": "int", "values": [1, 2, 3], "default": 1 },
   "trg": { "type": "string[]", "default": [] },
-  "ctn": { "type": "bool", "default": false }
+  "ctn": { "type": "bool", "default": false },
+  "col": { "type": "string", "default": "" }
 }

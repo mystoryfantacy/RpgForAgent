@@ -11,10 +11,11 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = '1.0.0';
-  const ATTRIBUTE_KEYS = ['cln', 'plv', 'mv', 'blk', 'rlayer', 'trg', 'ctn'];
+  const VERSION = '1.1.0';
+  const ATTRIBUTE_KEYS = ['cln', 'plv', 'mv', 'blk', 'rlayer', 'trg', 'ctn', 'col'];
   const BLOCK_VALUES = new Set(['none', 'h', 'v', 'hv']);
   const PLV_VALUES = new Set(['0', '1', '2', '3', '4', 'max']);
+  const SEMANTIC_LAYER_MODES = new Set(['slice', 'map', 'enum', 'flat']);
 
   function clone(value) {
     if (value === undefined) return undefined;
@@ -84,7 +85,31 @@
       if (key === 'trg' && !Array.isArray(value)) {
         errors.push(`${where}.trg 必须是 string[]`);
       }
+      if (key === 'col' && typeof value !== 'string') {
+        errors.push(`${where}.col 必须是碰撞层 id 字符串`);
+      }
     }
+  }
+
+  /**
+   * 读取场景声明的语义图层。图层数组按“从下到上”的顺序存储：
+   * 数组越靠后，离观察者越近；感知时从后往前扫描。
+   */
+  function normalizeSemanticLayers(scene) {
+    const raw = scene && scene.semantic_layers;
+    if (!Array.isArray(raw) || raw.length === 0) return null;
+    return raw
+      .map((layer, index) => ({
+        id: String(layer.id || `sl${index}`),
+        name: String(layer.name || layer.id || `图层 ${index + 1}`),
+        mode: SEMANTIC_LAYER_MODES.has(layer.mode) ? layer.mode : 'map',
+        order: Number.isInteger(layer.order) ? layer.order : index,
+        visible: layer.visible !== false,
+        overrides: layer.overrides && typeof layer.overrides === 'object' && !Array.isArray(layer.overrides)
+          ? layer.overrides
+          : {},
+      }))
+      .sort((a, b) => a.order - b.order);
   }
 
   function validateScene(scene, rawAttributeSchema) {
@@ -161,6 +186,93 @@
       }
     }
 
+    const semanticLayers = normalizeSemanticLayers(scene);
+    const semanticLayerIds = new Set();
+    if (scene.semantic_layers !== undefined) {
+      if (!Array.isArray(scene.semantic_layers) || scene.semantic_layers.length === 0) {
+        errors.push('semantic_layers 必须是非空数组');
+      } else {
+        scene.semantic_layers.forEach((layer, index) => {
+          if (!layer || typeof layer !== 'object' || Array.isArray(layer)) {
+            errors.push(`semantic_layers[${index}] 必须是对象`);
+            return;
+          }
+          const id = String(layer.id || '');
+          if (!/^[a-zA-Z0-9_-]+$/.test(id)) {
+            errors.push(`semantic_layers[${index}].id 不合法`);
+          } else if (semanticLayerIds.has(id)) {
+            errors.push(`semantic_layers.${id} id 重复`);
+          } else {
+            semanticLayerIds.add(id);
+          }
+          if (layer.mode !== undefined && !SEMANTIC_LAYER_MODES.has(layer.mode)) {
+            errors.push(`semantic_layers.${id || index}.mode 必须是 slice/map/enum/flat`);
+          }
+          if (layer.overrides !== undefined &&
+              (!layer.overrides || typeof layer.overrides !== 'object' || Array.isArray(layer.overrides))) {
+            errors.push(`semantic_layers.${id || index}.overrides 必须是对象`);
+          }
+        });
+        const orders = scene.semantic_layers
+          .filter((layer) => layer && Number.isInteger(layer.order))
+          .map((layer) => layer.order);
+        if (new Set(orders).size !== orders.length) {
+          errors.push('semantic_layers.order 不能重复');
+        }
+      }
+    }
+
+    if (scene.cell_areas !== undefined) {
+      if (!scene.cell_areas || typeof scene.cell_areas !== 'object' || Array.isArray(scene.cell_areas)) {
+        errors.push('cell_areas 必须是对象');
+      } else {
+        for (const [key, areaId] of Object.entries(scene.cell_areas)) {
+          if (!/^(-?\d+),(-?\d+)$/.test(key)) {
+            errors.push(`cell_areas 坐标不合法: ${key}`);
+            continue;
+          }
+          if (typeof areaId !== 'string' || !scene.space || !scene.space[areaId]) {
+            errors.push(`cell_areas["${key}"] 引用了不存在的空间`);
+          }
+        }
+      }
+    }
+
+    if (scene.interaction_meta !== undefined) {
+      if (!scene.interaction_meta || typeof scene.interaction_meta !== 'object' || Array.isArray(scene.interaction_meta)) {
+        errors.push('interaction_meta 必须是对象');
+      } else {
+        for (const [key, meta] of Object.entries(scene.interaction_meta)) {
+          if (!triggerNames.has(key)) {
+            errors.push(`interaction_meta.${key} 引用了不存在的触发器`);
+            continue;
+          }
+          if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+            errors.push(`interaction_meta.${key} 必须是对象`);
+            continue;
+          }
+          if (meta.actions !== undefined) {
+            if (!Array.isArray(meta.actions)) {
+              errors.push(`interaction_meta.${key}.actions 必须是数组`);
+            } else {
+              meta.actions.forEach((action, index) => {
+                if (!action || typeof action !== 'object') {
+                  errors.push(`interaction_meta.${key}.actions[${index}] 必须是对象`);
+                  return;
+                }
+                if (typeof action.action !== 'string' || action.action.length === 0) {
+                  errors.push(`interaction_meta.${key}.actions[${index}].action 必须是非空字符串`);
+                }
+                if (action.label !== undefined && typeof action.label !== 'string') {
+                  errors.push(`interaction_meta.${key}.actions[${index}].label 必须是字符串`);
+                }
+              });
+            }
+          }
+        }
+      }
+    }
+
     const objects = scene.objects;
     if (!objects || typeof objects !== 'object' || Array.isArray(objects)) {
       errors.push('objects 必须是对象');
@@ -223,6 +335,33 @@
       }
     }
 
+    if (semanticLayers) {
+      for (const layer of semanticLayers) {
+        const overrides = layer.overrides || {};
+        for (const [key, fill] of Object.entries(overrides)) {
+          const match = /^(-?\d+),(-?\d+)$/.exec(key);
+          if (!match) {
+            errors.push(`semantic_layers.${layer.id}.overrides 坐标不合法: ${key}`);
+            continue;
+          }
+          const x = Number(match[1]);
+          const y = Number(match[2]);
+          if (x < 0 || y < 0 || x >= width || y >= height) {
+            errors.push(`semantic_layers.${layer.id}.overrides 坐标越界: ${key}`);
+          }
+          if (!Array.isArray(fill)) {
+            errors.push(`semantic_layers.${layer.id}.overrides["${key}"] 必须是 tile id 数组`);
+            continue;
+          }
+          for (const tileId of fill) {
+            if (!tileIds.has(tileId)) {
+              errors.push(`semantic_layers.${layer.id}.overrides 引用了不存在的 tile ${tileId}`);
+            }
+          }
+        }
+      }
+    }
+
     const grid = scene.grid;
     let instanceCount = 0;
     const placedTiles = new Set();
@@ -235,6 +374,13 @@
         if (!layer || typeof layer !== 'object') {
           errors.push(`grid.${layerKey} 必须是对象`);
           continue;
+        }
+        if (layer.layer !== undefined) {
+          if (typeof layer.layer !== 'string' || (semanticLayerIds.size > 0 && !semanticLayerIds.has(layer.layer))) {
+            errors.push(`grid.${layerKey}.layer 引用了不存在的语义图层`);
+          }
+        } else if (semanticLayers) {
+          errors.push(`grid.${layerKey} 缺少 layer，无法确定所属语义图层`);
         }
         const place = (x, y, fill) => {
           if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= width || y < 0 || y >= height) {
@@ -374,6 +520,7 @@
         collisionCells: collisionCells.size,
         markCells: markCells.size,
         spaceZones: spaceIds.size,
+        semanticLayers: semanticLayers ? semanticLayers.length : Object.keys(grid || {}).length,
       },
     };
   }
@@ -440,11 +587,16 @@
 
     const cells = Array.from({ length: height }, () => Array.from({ length: width }, () => []));
     const instances = new Map();
+    const semanticLayers = normalizeSemanticLayers(scene);
 
     const addInstance = (x, y, tileId, layerKey) => {
       if (!tileDefs.has(tileId)) throw new Error(`grid 引用了不存在的 tile: ${tileId}`);
-      const id = `${tileId}@${x},${y}`;
-      if (instances.has(id)) return;
+      let id = `${tileId}@${x},${y}`;
+      if (instances.has(id)) {
+        let suffix = 2;
+        while (instances.has(`${tileId}@${x},${y}#${suffix}`)) suffix += 1;
+        id = `${tileId}@${x},${y}#${suffix}`;
+      }
       const definition = tileDefs.get(tileId);
       const instance = {
         id,
@@ -469,25 +621,75 @@
       for (const tileId of fill) addInstance(x, y, tileId, layerKey);
     };
 
-    for (const [layerKey, layer] of Object.entries(scene.grid)) {
+    /** 把一个 grid 填充操作展开到临时的 cell -> tileId[] 映射。 */
+    const collectOp = (target, layer) => {
+      const append = (x, y, fill) => {
+        if (!Array.isArray(fill)) return;
+        const key = coordKey(x, y);
+        if (!target.has(key)) target.set(key, []);
+        target.get(key).push(...fill);
+      };
       if (layer.type === 'slice') {
         const [x0, x1] = layer.idx.x;
         const [y0, y1] = layer.idx.y;
         for (let y = y0; y < y1; y += 1) {
-          for (let x = x0; x < x1; x += 1) applyFill(x, y, layer.fill, layerKey);
+          for (let x = x0; x < x1; x += 1) append(x, y, layer.fill);
         }
       } else if (layer.type === 'enum') {
-        for (const [x, y] of layer.idx) applyFill(x, y, layer.fill, layerKey);
+        for (const [x, y] of layer.idx) append(x, y, layer.fill);
       } else if (layer.type === 'map') {
         for (const [key, fill] of Object.entries(layer.map)) {
           const [x, y] = key.split(',').map(Number);
-          applyFill(x, y, fill, layerKey);
+          append(x, y, fill);
         }
       } else if (layer.type === 'flat') {
         if (layer.order === 'row_major_yx') {
-          layer.fill.forEach((row, y) => row.forEach((fill, x) => applyFill(x, y, fill, layerKey)));
+          layer.fill.forEach((row, y) => row.forEach((fill, x) => append(x, y, fill)));
         } else {
-          layer.fill.forEach((column, x) => column.forEach((fill, y) => applyFill(x, y, fill, layerKey)));
+          layer.fill.forEach((column, x) => column.forEach((fill, y) => append(x, y, fill)));
+        }
+      }
+    };
+
+    if (semanticLayers) {
+      // 语义图层从下到上依次写入 cells，因此 cells[y][x] 的顺序就是
+      // “底层 → 顶层”。感知引擎会反向扫描，实现从上到下遮挡。
+      for (const semanticLayer of semanticLayers) {
+        const layerCells = new Map();
+        for (const [opKey, op] of Object.entries(scene.grid)) {
+          if (op.layer !== semanticLayer.id) continue;
+          collectOp(layerCells, op);
+        }
+        for (const [key, fill] of Object.entries(semanticLayer.overrides || {})) {
+          layerCells.set(key, Array.isArray(fill) ? fill.slice() : []);
+        }
+        const orderedKeys = [...layerCells.keys()].sort((a, b) => {
+          const [ax, ay] = a.split(',').map(Number);
+          const [bx, by] = b.split(',').map(Number);
+          return ay - by || ax - bx;
+        });
+        for (const key of orderedKeys) {
+          const [x, y] = key.split(',').map(Number);
+          applyFill(x, y, layerCells.get(key), semanticLayer.id);
+        }
+      }
+      // 兼容：显式声明了 semantic_layers，但仍有没挂到图层上的旧 grid 操作。
+      const unassigned = Object.entries(scene.grid).filter(([, op]) => !op.layer);
+      for (const [opKey, op] of unassigned) {
+        const legacyCells = new Map();
+        collectOp(legacyCells, op);
+        for (const [key, fill] of legacyCells) {
+          const [x, y] = key.split(',').map(Number);
+          applyFill(x, y, fill, opKey);
+        }
+      }
+    } else {
+      for (const [layerKey, layer] of Object.entries(scene.grid)) {
+        const legacyCells = new Map();
+        collectOp(legacyCells, layer);
+        for (const [key, fill] of legacyCells) {
+          const [x, y] = key.split(',').map(Number);
+          applyFill(x, y, fill, layerKey);
         }
       }
     }
@@ -503,6 +705,16 @@
       attributeSchema,
       baseDefaults,
       scene,
+      semanticLayers: semanticLayers || Object.keys(scene.grid).map((key, index) => ({
+        id: key,
+        name: key,
+        mode: scene.grid[key].type,
+        order: index,
+        visible: true,
+        overrides: {},
+      })),
+      interactionMeta: clone(scene.interaction_meta || {}),
+      cellAreas: clone(scene.cell_areas || {}),
       space,
       objects,
       tileDefs,
@@ -540,6 +752,8 @@
 
   function areaAt(world, x, y) {
     if (!inBounds(world, x, y)) return 'zone0';
+    const override = world.cellAreas && world.cellAreas[coordKey(x, y)];
+    if (override && world.space.has(override)) return override;
     const ids = world.cells[y][x];
     for (const id of ids) {
       const instance = world.instances.get(id);
@@ -782,6 +996,7 @@
     hydrateScene,
     validateScene,
     normalizeAttributeSchema,
+    normalizeSemanticLayers,
     buildDefaults,
     VERSION,
   };

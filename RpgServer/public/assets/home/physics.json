@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "layers": [
+    {
+      "id": "solid",
+      "name": "实体碰撞",
+      "order": 0,
+      "visible": true,
+      "color": "#ff7b72",
+      "collides_with": [
+        "solid"
+      ]
+    }
+  ],
+  "default_layer": "solid",
+  "shapes": []
+}

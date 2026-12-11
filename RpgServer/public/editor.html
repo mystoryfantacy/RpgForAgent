@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reverie Scene Studio · 场景编辑器</title>
+  <meta name="description" content="Reverie 通用场景编辑器：视觉地图、物理地图、语义地图、感知检查与交互脚本">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316211a'/%3E%3Cpath d='M18 16h28v8H26v8h16v8H26v8H18z' fill='%238ef2a6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/editor.css">
+</head>
+<body class="editor-body">
+  <div id="editor-app" class="editor-app">
+    <header class="editor-topbar">
+      <div class="editor-brand">
+        <span class="editor-brand-mark">R</span>
+        <div>
+          <h1>Scene Studio</h1>
+          <p>视觉 · 物理 · 语义 · 感知 · 交互</p>
+        </div>
+      </div>
+
+      <nav class="editor-mode-tabs" role="tablist" aria-label="模式">
+        <button type="button" class="editor-mode-tab is-active" data-mode="edit">编辑</button>
+        <button type="button" class="editor-mode-tab" data-mode="preview">预览</button>
+      </nav>
+
+      <div class="editor-scene-switch">
+        <label for="scene-select">场景</label>
+        <select id="scene-select"></select>
+        <button type="button" id="scene-create" class="editor-btn">＋ 新建</button>
+      </div>
+
+      <div class="editor-top-actions">
+        <span id="save-state" class="editor-save-state">载入中…</span>
+        <span id="scene-status" class="editor-status-badge">草稿</span>
+        <button type="button" id="undo" class="editor-icon-btn" title="撤销 Ctrl+Z">撤销</button>
+        <button type="button" id="redo" class="editor-icon-btn" title="重做 Ctrl+Shift+Z">重做</button>
+        <button type="button" id="validate" class="editor-btn">校验</button>
+        <button type="button" id="download" class="editor-btn">导出</button>
+        <button type="button" id="publish" class="editor-btn">发布</button>
+        <button type="button" id="save" class="editor-btn is-primary">保存</button>
+      </div>
+    </header>
+
+    <main class="editor-workspace">
+      <aside class="editor-left">
+        <div class="editor-tool-palette" id="tool-palette" role="toolbar" aria-label="工具">
+          <button type="button" class="editor-tool is-active" data-tool="select" title="选择 / 查看格子 (V)"><span>↖</span>选择</button>
+          <button type="button" class="editor-tool" data-tool="visual-pen" title="视觉画笔 (B)"><span>✎</span>视觉笔</button>
+          <button type="button" class="editor-tool" data-tool="visual-rect" title="视觉矩形填充 (R)"><span>▭</span>矩形</button>
+          <button type="button" class="editor-tool" data-tool="visual-fill" title="视觉油漆桶 (G)"><span>◍</span>填充</button>
+          <button type="button" class="editor-tool" data-tool="visual-erase" title="视觉橡皮 (E)"><span>⌫</span>擦除</button>
+          <button type="button" class="editor-tool" data-tool="semantic-pen" title="语义 tile 放置 (T)"><span>◈</span>语义笔</button>
+          <button type="button" class="editor-tool" data-tool="semantic-move" title="把一格里的语义 tile 移到另一格 (M)"><span>⇢</span>移 tile</button>
+          <button type="button" class="editor-tool" data-tool="semantic-rect" title="语义矩形铺满"><span>▦</span>语义填充</button>
+          <button type="button" class="editor-tool" data-tool="physics-rect" title="物理矩形碰撞区 (1)"><span>▭</span>物理矩形</button>
+          <button type="button" class="editor-tool" data-tool="physics-polygon" title="物理多边形 (2)"><span>⬠</span>多边形</button>
+          <button type="button" class="editor-tool" data-tool="physics-circle" title="物理圆形 (3)"><span>◯</span>圆形</button>
+          <button type="button" class="editor-tool" data-tool="physics-select" title="选择/移动物理形状 (4)"><span>✥</span>选形状</button>
+          <button type="button" class="editor-tool" data-tool="probe" title="感知探针 (P)"><span>◎</span>探针</button>
+        </div>
+
+        <div class="editor-panel-tabs" id="panel-tabs" role="tablist">
+          <button type="button" class="editor-panel-tab is-active" data-panel="layers">图层</button>
+          <button type="button" class="editor-panel-tab" data-panel="atlas">图集</button>
+          <button type="button" class="editor-panel-tab" data-panel="objects">物体</button>
+          <button type="button" class="editor-panel-tab" data-panel="space">空间</button>
+          <button type="button" class="editor-panel-tab" data-panel="script">脚本</button>
+          <button type="button" class="editor-panel-tab" data-panel="perception">感知</button>
+        </div>
+
+        <div class="editor-panel-scroll">
+          <section class="editor-panel-view is-active" data-panel-view="layers" id="panel-layers"></section>
+          <section class="editor-panel-view" data-panel-view="atlas" id="panel-atlas"></section>
+          <section class="editor-panel-view" data-panel-view="objects" id="panel-objects"></section>
+          <section class="editor-panel-view" data-panel-view="space" id="panel-space"></section>
+          <section class="editor-panel-view" data-panel-view="script" id="panel-script"></section>
+          <section class="editor-panel-view" data-panel-view="perception" id="panel-perception"></section>
+        </div>
+      </aside>
+
+      <section class="editor-stage" id="editor-stage">
+        <canvas id="editor-canvas" aria-label="场景编辑画布"></canvas>
+        <div class="editor-stage-toolbar" id="stage-toolbar">
+          <button type="button" class="editor-chip is-active" data-overlay="visual">视觉</button>
+          <button type="button" class="editor-chip is-active" data-overlay="semantic">语义</button>
+          <button type="button" class="editor-chip is-active" data-overlay="physics">物理</button>
+          <button type="button" class="editor-chip" data-overlay="collision">碰撞</button>
+          <button type="button" class="editor-chip is-active" data-overlay="grid">网格</button>
+          <button type="button" class="editor-chip" data-overlay="labels">标签</button>
+          <button type="button" class="editor-chip" data-overlay="perception">感知</button>
+          <button type="button" class="editor-chip stage-brush" id="stage-brush" data-action="focus-brush" title="选择语义画笔">语义画笔：—</button>
+          <span class="editor-toolbar-sep"></span>
+          <button type="button" class="editor-chip" data-action="zoom-out">−</button>
+          <span id="zoom-label" class="editor-zoom-label">100%</span>
+          <button type="button" class="editor-chip" data-action="zoom-in">＋</button>
+          <button type="button" class="editor-chip" data-action="fit">适配</button>
+        </div>
+        <div class="editor-stage-hint" id="stage-hint"></div>
+        <div class="editor-stage-cursor" id="stage-cursor"></div>
+        <div class="editor-loading" id="editor-loading"><span class="editor-spinner"></span><p>正在载入场景…</p></div>
+      </section>
+
+      <aside class="editor-right" id="inspector" aria-label="检查器"></aside>
+    </main>
+
+    <footer class="editor-statusbar">
+      <span id="status-scene">—</span>
+      <span id="status-coord">格 —</span>
+      <span id="status-layer">图层 —</span>
+      <span id="status-brush">画笔 —</span>
+      <span id="status-counts">—</span>
+      <span id="status-message" class="editor-status-message"></span>
+    </footer>
+  </div>
+
+  <section id="preview-shell" class="preview-shell" hidden>
+    <header class="preview-topbar">
+      <button type="button" id="preview-back" class="editor-btn">← 返回编辑</button>
+      <div class="preview-title-wrap">
+        <h2 id="preview-title">场景预览</h2>
+        <p id="preview-subtitle"></p>
+      </div>
+      <div class="preview-controls">
+        <label>角色 <select id="preview-agent"></select></label>
+        <label class="preview-range">半径 <input id="preview-radius" type="range" min="1" max="20" value="7"><b id="preview-radius-value">7</b></label>
+        <label class="preview-range">速度 <input id="preview-speed" type="range" min="1" max="8" step="0.5" value="4"><b id="preview-speed-value">4</b><span class="preview-unit">格/s</span></label>
+        <button type="button" id="preview-perception-toggle" class="editor-btn is-active">感知叠加：开</button>
+        <button type="button" id="preview-refresh" class="editor-btn">刷新</button>
+      </div>
+    </header>
+    <div class="preview-body">
+      <div class="preview-stage" id="preview-stage">
+        <canvas id="preview-canvas"></canvas>
+        <div id="preview-hud" class="preview-hud"></div>
+        <div id="preview-interaction" class="preview-interaction"></div>
+        <div id="preview-toast" class="preview-toast"></div>
+        <div id="preview-legend" class="preview-legend"></div>
+        <div id="preview-status" class="preview-status">准备中…</div>
+      </div>
+      <aside class="preview-side">
+        <section class="preview-section">
+          <header><h3>感知快照</h3><span id="preview-stats" class="preview-stats"></span></header>
+          <pre id="preview-text" class="preview-text">等待载入。</pre>
+          <div class="preview-lists">
+            <div>
+              <h4>可见 tile</h4>
+              <ul id="preview-visible-list" class="preview-list"></ul>
+            </div>
+            <div>
+              <h4>被遮挡 / 过滤</h4>
+              <ul id="preview-filtered-list" class="preview-list"></ul>
+            </div>
+          </div>
+        </section>
+        <section class="preview-section">
+          <header><h3>交互结果</h3></header>
+          <div id="preview-log" class="preview-log"></div>
+        </section>
+      </aside>
+    </div>
+  </section>
+
+  <div id="editor-toast" class="editor-toast" role="status"></div>
+  <div id="editor-modal" class="editor-modal" hidden>
+    <div class="editor-modal-card">
+      <header><h2 id="editor-modal-title">提示</h2><button type="button" data-modal-close>×</button></header>
+      <div id="editor-modal-body" class="editor-modal-body"></div>
+      <footer id="editor-modal-footer" class="editor-modal-footer"></footer>
+    </div>
+  </div>
+
+  <script src="/js/scene-model.js"></script>
+  <script src="/js/scene-engine.js"></script>
+  <script src="/js/perception-engine.js"></script>
+  <script type="module" src="/js/editor/main.js"></script>
+</body>
+</html>
