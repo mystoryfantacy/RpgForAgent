@@ -14,8 +14,8 @@
 - **两位 Agent**：林晚（插画师，客厅）和江屿（独立开发者，次卧），有独立人设、当前活动和空间归属。
 - **角色选择与移动**：点击角色、点击底部头像，或用 `Q` / `E` 切换；方向键 / `WASD` 自由行走，`Shift` 加速。
 - **固定全屋镜头**：小场景自动计算缩放并固定居中展示整张地图，不跟随角色滚动；按 `H` 可隐藏 HUD，按 `P` 打开感知面板。
-- **语义地图**：`maze.json` 的每个格子带多层语义标签（`layers[]`、`object_id`、`opacity`、`blocks_perception`、`is_key`、`affordances` 等），并保留家具级描述。
-- **感知引擎**：以 Agent 为中心的分级感知，支持单格多层穿透、跨格视线遮挡、同物体去重、环境物降噪和动态 Agent 实体。
+- **语义地图**：`scene.json` 使用 compact scene 格式（短 id + object/tile 原型 + slice/map 网格），只记录非默认属性；`affordances` 目前只用 `mark` 表示可定位寻址目标。
+- **感知引擎**：以 Agent 为中心，按 `plv` 最大可见距离、`blk` 垂直/水平遮挡、`facing` 相对方位输出 `PerceptionSnapshot`，并提取 `landmarks` 目标地址。
 - **多场景框架**：`scenes/*.json` 声明地图、角色目录、图集与图层；当前只有 `home`，新增场景后左上角下拉框会自动出现。
 - **独立运行**：Node.js 内置模块实现 HTTP 服务，无需安装任何 npm 依赖；Phaser 3.55.2 已放入 `public/vendor/`，不依赖 CDN。
 
@@ -35,8 +35,8 @@ node server.js
 可选命令：
 
 ```bash
-npm test            # 感知引擎测试 + 云栖小屋场景测试
-npm run build:home  # 从 village 素材重新裁切并生成小屋的 tilemap + maze
+npm test            # scene-engine / compact scene / 感知引擎测试
+npm run build:home  # 从 village 素材重新裁切并生成小屋的 tilemap + scene
 npm run tag         # 素材维护：重新生成 village 的语义标签词典（可选）
 ```
 
@@ -72,40 +72,42 @@ RpgServer/
 ├── scenes/
 │   └── home.json             # 云栖小屋场景注册表
 ├── scripts/
-│   ├── build-home-scene.js   # 从 village 素材裁切生成 home 的 tilemap + maze
+│   ├── build-home-scene.js   # 从 village 素材裁切生成 home 的 tilemap + scene
+│   ├── lib/convert-maze-to-scene.js # 旧 maze -> compact scene 转换器
 │   ├── tag-maze.js           # 素材维护：从 tilemap.json 生成 maze.json 语义标签
-│   ├── test-perception.js    # 感知引擎单元测试（含大图回归）
-│   └── test-home-scene.js    # 云栖小屋数据与感知测试
+│   ├── test-perception.js    # 新感知引擎测试
+│   ├── test-scene-engine.js  # hydration / runtime / 触发器测试
+│   └── test-home-scene.js    # 云栖小屋 compact scene 测试
 ├── docs/
-│   ├── semantic_map.md       # 感知方案规格
-│   ├── perception_engine.md  # 感知引擎实现与 API 说明
-│   ├── agents/               # 感知面板截图与实现说明
+│   ├── design/               # compact scene / 感知 / 触发器设计文档
 │   └── scenes/home_scene.md  # 云栖小屋场景说明
 ├── public/
 │   ├── index.html            # 页面骨架与 HUD
 │   ├── css/style.css         # 界面样式
 │   ├── js/main.js            # Phaser 场景、选择、移动与场景切换
+│   ├── js/scene-engine.js    # compact scene 校验、hydration、触发器与 runtime
 │   ├── js/perception-engine.js # UMD 感知引擎（Node + 浏览器共用）
+│   ├── schemas/              # default_attrs_v1 / perception_config
 │   ├── vendor/phaser.min.js  # Phaser 3.55.2
 │   └── assets/
 │       ├── village/          # 素材库：大地图、图集、角色贴图与语义数据
-│       └── home/             # 云栖小屋地图、语义数据与 2 位角色
+│       └── home/             # 云栖小屋 tilemap、scene.json、交互脚本与 2 位角色
 └── LICENSE
 ```
 
-> `public/assets/village/` 目前不作为可玩场景，但小屋的 6 个图集和角色 sprite atlas 仍从这里加载；`npm run build:home` 也会读取这里的 tilemap 与 maze。
+> `public/assets/village/` 目前不作为可玩场景，但小屋的 6 个图集和角色 sprite atlas 仍从这里加载；`npm run build:home` 也会读取这里的 tilemap 与 maze 作为生成输入。
 
 ## 实现说明
 
 ### 1. 多场景注册与数据汇总
 
-启动时 `server.js` 读取 `scenes/*.json`，为每个场景加载对应的 maze、tilemap 与角色档案，生成 `/api/scene?scene=<id>` 数据：
+启动时 `server.js` 读取 `scenes/*.json`，为每个场景加载 compact `scene.json`、共享 schema、tilemap 与角色档案，生成 `/api/scene?scene=<id>` 数据：
 
 - `agents`：角色名、初始格子坐标、头像/贴图地址、当前活动、人物设定；
-- `collisions`：把碰撞格按行合并成的矩形；
-- `addresses`：格子坐标到地点名称的映射；
-- `assets`：tilemap URL、maze URL、图集列表、渲染图层与镜头配置；
-- `perception`：感知半径、环境物上限与层级定义。
+- `collisions`：把 `cln=true` 的格子按行合并成的矩形；
+- `addresses`：格子坐标到 `space` 路径的映射；
+- `assets`：tilemap URL、scene/schema/perception config/脚本 URL、图集列表、渲染图层与镜头配置；
+- `perception`：感知半径与默认朝向。
 
 数据只在启动时生成一次并缓存在内存里。当前只有 `home` 一个场景，因此 `/api/scene` 直接返回小屋；前端在场景数量大于 1 时才会显示场景下拉框。
 
@@ -123,41 +125,39 @@ RpgServer/
 - 角色是可点击的 Arcade Sprite，点击后高亮底部地环；
 - 方向键根据按压状态设置速度（默认 180 px/s，按住 Shift 为 300 px/s），斜向移动会归一化速度；
 - 根据移动方向播放对应的 `left/right/up/down-walk` 动画，松开后恢复站立帧；
-- 角色脚部有一个 18 × 12 的物理碰撞盒，与 `maze.json` 生成的静态墙体碰撞；
+- 角色脚部有一个 18 × 12 的物理碰撞盒，与 server 从 `scene.json` 的 `cln` 属性生成的静态墙体碰撞；
 - 角色所在格发生变化时，信息卡会同步更新地点和坐标。
 
 云栖小屋使用固定镜头：整张地图居中展示，不跟随角色滚动；`定位全屋` 按钮会把镜头复位到地图中心。
 
 ### 4. 语义地图标签
 
-小屋的 `maze.json` 沿用原有的多层语义结构：
+小屋的 `public/assets/home/scene.json` 使用 `docs/design` 里的 compact 格式：
 
-- `layers[]`：从底到顶的语义图层，每个图层都带 `tile_id`、`object_id`、`name`、`category`、`opacity`、`blocks_perception`、`is_key`、`is_environment`、`affordances`、`semantic_note`；
-- `render_depth`：图层的渲染深度。地面/墙/家具/交互层为 0，`Foreground L1/L2` 为 2；
-- 顶层同名字段：取最上方的非地面图层，方便直接读取；
-- `object_id`：同一物体跨格、跨图层合并；小屋的关键物还会按“房间 + 物体名”重新分配稳定 id，例如 `home:living:dining_table`、`home:master:bed`；
-- `semantic`：Schema、感知参数、生成时间与统计信息。
+- 短 id：`zone0`、`obj0`、`tl0`、`trg0`、`g0`，可读名称只放在 `name` / `notes`；
+- `objects` 是原型库，只记录非默认属性；`tiles` 通过 `obj_id + area + attributes + affordances` 覆盖；
+- `grid` 用 `slice` 铺整块地面，用 `map` 放置墙/门/家具；同一格多物体按 `rlayer` 从下到上排列；
+- 属性统一为 `cln / plv / mv / blk / rlayer / trg / ctn`；`affordances` 目前只用 `mark`，表示该格可作为定位寻址目标；
+- 触发器通过 `triggers` 映射到 `interactions.mjs` 的 `f0..f10`。
 
-小屋共有 182 个语义格、354 个语义图层、83 个去重物体和 26 个关键格。生成结果由 `scripts/build-home-scene.js` 从 village 的林氏家族房子裁切而来。
+小屋共有 182 个格、256 个 tile 实例、22 个 object 原型、45 个 tile 变体、83 个碰撞格和 32 个 `mark` 格。生成结果由 `scripts/build-home-scene.js` 从 village 的林氏家族房子裁切并转换而来。
 
 ### 5. 感知引擎
 
-`public/js/perception-engine.js` 是同时支持 Node `require` 与浏览器 `<script>` 的 UMD 模块。一次感知会：
+`public/js/scene-engine.js` 负责校验、`space/objects/tiles/grid` hydration、逐格实例、runtime state、`seq` 和触发器绑定；`public/js/perception-engine.js` 只消费 hydration 后的 world。一次感知会：
 
-1. 以 Agent 所在格为中心，按切比雪夫距离取半径 7 的窗口，划分为 L0–L4；
-2. 对每个目标格做 Bresenham 光线步进，路径中间有 `blocks_perception=true` 的格子则判为不可见，并处理对角穿墙角；
-3. 对可见格从顶到底扫描 `layers[]`：透明层继续向下，遇到 `opacity=opaque` 的层后停止；
-4. 按 `object_id` 合并跨格/跨层物体，整体取最近层级与方位；
-5. 保留全部关键物；`is_environment=true` 的非关键物按 `fnv1a(object_id)` 稳定排序，最多保留 3 个，其余汇总为背景统计；
-6. 支持传入其他 Agent 作为 `entity` 动态实体，同样受视线遮挡约束；
-7. 对中心格按 `render_depth` 区分“脚下”和“头顶/前景”：深度高于角色的图层不进入脚下语义，单独汇总为 `center.overhead`。
+1. 以 Agent 所在格为中心，按 `perception_config.json` 的切比雪夫距离和 `plv.max_dist` 过滤；`plv=max` 不限制距离；
+2. 对目标格做 supercover 光线步进，路径中间 `blk` 含 `h` 的格子挡住后面；`target_cell_h_blocks_self=false`，挡视线的墙自身仍可见；
+3. 同格从顶到底扫描，遇到 `blk` 含 `v` 的 tile 后停止，下面的图层进入 `debug_filtered`；
+4. 按 `facing` 计算 `前/后/左/右/前左…/脚下` 和 `local_vec`；
+5. 输出 `visible_tiles`、`landmarks`、`debug_filtered`、`entities` 和 `stats`；`mark` tile 进入 `landmarks` 并带 `target_address`。
 
-前端感知面板会把这次结果渲染成文本、物体列表与地图覆盖层；角色每跨过一个格子就会自动重算。
+前端感知面板把这次结果渲染成文本、可定位标记、可见 tile、过滤原因和地图覆盖层；角色每跨过一个格子或转向就会自动重算。
 
 ### 6. 添加新场景
 
-1. 在 `public/assets/<scene-id>/` 下放 `maze.json`、`tilemap/tilemap.json` 和 `agents/<角色名>/`；
-2. 在 `scenes/<scene-id>.json` 里声明 `assetsDir`、`maze`、`tilemap`、`agentsDir`、`tilesets`、`renderLayers`；
+1. 在 `public/assets/<scene-id>/` 下放 `scene.json`、`tilemap/tilemap.json`、`interactions.mjs` 和 `agents/<角色名>/`；
+2. 在 `scenes/<scene-id>.json` 里声明 `assetsDir`、`semantic`、`attributeSchema`、`perceptionConfig`、`interactions`、`tilemap`、`agentsDir`、`tilesets`、`renderLayers`；
 3. 重启 `npm start`，新场景会出现在左上角下拉框和 `/api/scenes` 中。
 
 `scenes/home.json` 可以作为最小示例；如果场景很小，建议把 `autoZoom` 设为 `true`，镜头会固定展示整张地图。

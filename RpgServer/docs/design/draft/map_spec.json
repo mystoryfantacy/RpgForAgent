@@ -30,11 +30,11 @@ objects:
     notes: []
   obj1:
     name: "一把椅子"
-    attributes: { cln: true, plv: 5, mv: true, blk: "v", rlayer: 2, trg: ["trg4"] }
+    attributes: { cln: true, plv: 3, mv: true, blk: "v", rlayer: 2, trg: ["trg4"] }
     notes: ["带血的", "旧的"]
   obj2:
     name: "一张桌子"
-    attributes: { cln: true, plv: 5,  blk: "v", rlayer: 2, ctn: true }
+    attributes: { cln: true, plv: 3,  blk: "v", rlayer: 2, ctn: true }
     notes: ["缺了一角"]
   obj3:
     name: "地板"
@@ -42,11 +42,11 @@ objects:
     notes: []
   obj4:
     name: "斑驳的围墙"
-    attributes: { cln: true, plv: 6, blk: "hv", rlayer: 2, trg: [] }
+    attributes: { cln: true, plv: 4, blk: "hv", rlayer: 2, trg: [] }
     notes: []
   obj5:
     name: "一个花盆"
-    attributes: { cln: true, plv: 3, mv: true, rlayer: 2, trg: [], ctn: true }
+    attributes: { cln: true, plv: 2, mv: true, rlayer: 2, trg: [], ctn: true }
     notes: ["种着一朵向日葵"]
   obj6:
     name: "一把钥匙"

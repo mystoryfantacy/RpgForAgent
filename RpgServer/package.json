@@ -9,7 +9,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "tag": "node scripts/tag-maze.js",
-    "test": "node scripts/test-perception.js && node scripts/test-home-scene.js",
+    "test": "node scripts/test-scene-engine.js && node scripts/test-home-scene.js && node scripts/test-perception.js",
     "build:home": "node scripts/build-home-scene.js"
   },
   "engines": {

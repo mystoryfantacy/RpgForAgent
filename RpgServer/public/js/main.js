@@ -118,7 +118,7 @@
       engine: null,
       enginePromise: null,
       radius: 7,
-      characterDepth: 0,
+      facing: 'south',
       overlay: true,
       result: null,
       lastJson: '',
@@ -169,18 +169,34 @@
 
     setPerceptionStatus('载入语义地图…');
     const promise = (async () => {
-      const mazeUrl = state.data && state.data.assets && state.data.assets.mazeUrl;
-      if (!mazeUrl) throw new Error('场景数据缺少 mazeUrl');
-      const response = await fetch(mazeUrl, { cache: 'no-store' });
-      if (!response.ok) {
-        throw new Error(`语义地图 HTTP ${response.status}`);
-      }
-      const mapData = await response.json();
+      const assets = (state.data && state.data.assets) || {};
+      if (!assets.semanticUrl) throw new Error('场景数据缺少 semanticUrl');
       const api = window.PerceptionAPI;
       if (!api || typeof api.PerceptionEngine !== 'function') {
         throw new Error('感知引擎脚本未加载');
       }
-      const engine = new api.PerceptionEngine(mapData, {
+      const sceneApi = window.SceneAPI;
+      if (!sceneApi || typeof sceneApi.hydrateScene !== 'function') {
+        throw new Error('场景引擎脚本未加载');
+      }
+
+      const [sceneResponse, schemaResponse, configResponse] = await Promise.all([
+        fetch(assets.semanticUrl, { cache: 'no-store' }),
+        fetch(assets.schemaUrl, { cache: 'no-store' }),
+        fetch(assets.perceptionConfigUrl, { cache: 'no-store' }),
+      ]);
+      for (const response of [sceneResponse, schemaResponse, configResponse]) {
+        if (!response.ok) {
+          throw new Error(`语义资源 HTTP ${response.status}`);
+        }
+      }
+      const [sceneJson, attributeSchema, perceptionConfig] = await Promise.all([
+        sceneResponse.json(),
+        schemaResponse.json(),
+        configResponse.json(),
+      ]);
+      const world = sceneApi.hydrateScene(sceneJson, attributeSchema);
+      const engine = new api.PerceptionEngine(world, perceptionConfig, {
         radius: perception.radius,
       });
       perception.engine = engine;
@@ -195,48 +211,53 @@
     }
   }
 
-  function objectMetaText(object) {
-    const parts = [`${object.bearing} · ${object.distance}格`];
-    if (object.cell_count > 1) parts.push(`${object.cell_count}格物体`);
-    if (object.category === 'entity') parts.push('Agent');
-    return parts.join(' · ');
+  function snapshotBadge(entry, variant) {
+    if (variant === 'filtered') return '×';
+    if (variant === 'entity') return 'A';
+    if (variant === 'key') return 'mark';
+    if (entry.is_landmark) return 'mark';
+    return `P${entry.plv}`;
   }
 
-  function createObjectItem(object, variant) {
+  function createSnapshotItem(entry, variant) {
     const item = document.createElement('li');
     item.className = `perception-object perception-object--${variant}`;
-    item.title = object.object_id;
+    item.title = entry.target_address || entry.instance_id || entry.tile_id || entry.name || '';
 
     const row = document.createElement('div');
     row.className = 'perception-object-row';
 
     const badge = document.createElement('span');
     badge.className = 'level-badge';
-    badge.textContent = object.level;
+    badge.textContent = snapshotBadge(entry, variant);
 
     const name = document.createElement('span');
     name.className = 'perception-object-name';
-    name.textContent = object.name;
+    name.textContent = entry.name || entry.tile_id || '未命名';
 
     const meta = document.createElement('span');
     meta.className = 'perception-object-meta';
-    meta.textContent = objectMetaText(object);
+    if (variant === 'filtered') {
+      meta.textContent = `${entry.reason}${entry.blocker_tile_id ? ` · ${entry.blocker_tile_id}` : ''}`;
+    } else if (variant === 'entity') {
+      meta.textContent = `${entry.rel_dir} · ${entry.dist}格 · Agent`;
+    } else {
+      meta.textContent = `${entry.rel_dir} · ${entry.dist}格 · ${entry.layer || entry.area || ''}`;
+    }
 
     row.append(badge, name, meta);
     item.append(row);
 
-    if (Array.isArray(object.affordances) && object.affordances.length > 0) {
+    if (variant !== 'filtered' && Array.isArray(entry.affordances) && entry.affordances.length > 0) {
       const actions = document.createElement('p');
       actions.className = 'perception-object-actions';
-      actions.textContent = `可交互：${object.affordances.join(' / ')}`;
+      actions.textContent = `affordances：${entry.affordances.join(' / ')}`;
       item.append(actions);
     }
-    const noteText =
-      object.category === 'entity'
-        ? object.currently
-          ? `正在：${truncateText(object.currently, 64)}`
-          : ''
-        : object.semantic_note;
+
+    const noteText = variant === 'entity'
+      ? (entry.currently ? `正在：${truncateText(entry.currently, 64)}` : '')
+      : (entry.target_address || (Array.isArray(entry.notes) ? entry.notes[0] : ''));
     if (noteText) {
       const note = document.createElement('p');
       note.className = 'perception-object-note';
@@ -256,12 +277,13 @@
   }
 
   function renderPerception(result) {
+    const resultStats = result.stats || {};
     const stats = [
-      ['可见格', `${result.stats.visible_cells}/${result.stats.cells_total}`],
-      ['被遮挡', String(result.stats.occluded_cells)],
-      ['关键物', String(result.stats.key_objects)],
-      ['环境物', `${result.stats.environment_kept}/${result.stats.environment_objects}`],
-      ['结构物', String(result.stats.structure_objects)],
+      ['可见格', `${resultStats.visible_cells || 0}/${resultStats.cells_total || 0}`],
+      ['被遮挡', String(resultStats.occluded_cells || 0)],
+      ['可见 tile', String(resultStats.visible_tiles || 0)],
+      ['可定位', String(resultStats.landmarks || 0)],
+      ['Agent', String(resultStats.visible_entities || 0)],
       ['半径', String(result.radius)],
     ];
     dom.perceptionStats.replaceChildren();
@@ -277,54 +299,50 @@
     }
 
     dom.perceptionCenter.textContent =
-      `${state.selectedName || '?'} @ (${result.center.x}, ${result.center.y}) · ${result.center.place}`;
+      `${state.selectedName || '?'} @ (${result.origin.pos.x}, ${result.origin.pos.y}) · ` +
+      `${result.origin.area_name || result.origin.area} · 朝向 ${result.origin.facing}`;
     dom.perceptionText.textContent = result.text;
 
     dom.perceptionKeyList.replaceChildren();
-    for (const object of result.key_objects) {
-      dom.perceptionKeyList.append(createObjectItem(object, 'key'));
+    for (const landmark of result.landmarks) {
+      dom.perceptionKeyList.append(createSnapshotItem(landmark, 'key'));
     }
-    if (result.key_objects.length === 0) {
-      dom.perceptionKeyList.append(emptyPerceptionItem('视野内没有关键物体。'));
+    if (result.landmarks.length === 0) {
+      dom.perceptionKeyList.append(emptyPerceptionItem('视野内没有 mark 可定位目标。'));
     }
-    dom.perceptionKeyCount.textContent = String(result.key_objects.length);
+    dom.perceptionKeyCount.textContent = String(result.landmarks.length);
 
     dom.perceptionEnvList.replaceChildren();
-    for (const object of result.environment_objects) {
-      dom.perceptionEnvList.append(createObjectItem(object, 'env'));
+    const uniqueTiles = [];
+    const seenTiles = new Set();
+    for (const tile of result.visible_tiles) {
+      const key = `${tile.tile_id}:${tile.area}`;
+      if (seenTiles.has(key)) continue;
+      seenTiles.add(key);
+      uniqueTiles.push(tile);
     }
-    if (result.environment_objects.length === 0) {
-      dom.perceptionEnvList.append(emptyPerceptionItem('没有保留的环境物。'));
+    for (const tile of uniqueTiles.slice(0, 40)) {
+      dom.perceptionEnvList.append(createSnapshotItem(tile, 'env'));
     }
-    dom.perceptionEnvCount.textContent =
-      `${result.background.kept}/${result.background.total}`;
-
-    if (result.background.omitted > 0) {
-      const names = result.background.omitted_names
-        .slice(0, 6)
-        .map((item) => `${item.name}×${item.count}`)
-        .join('、');
-      dom.perceptionBackground.textContent =
-        `已按稳定哈希抽样降噪：保留 ${result.background.kept} 个，略去 ` +
-        `${result.background.omitted} 个${names ? `（${names}）` : ''}。`;
-    } else {
-      dom.perceptionBackground.textContent = '环境物未超过上限，全部保留。';
+    if (uniqueTiles.length === 0) {
+      dom.perceptionEnvList.append(emptyPerceptionItem('视野内没有可见 tile。'));
     }
+    dom.perceptionEnvCount.textContent = String(result.visible_tiles.length);
+    dom.perceptionBackground.textContent =
+      `${result.visible_tiles.length} 个可见 tile（去重 ${uniqueTiles.length}），` +
+      `${result.debug_filtered.length} 个被距离规则或遮挡过滤。`;
 
     dom.perceptionStructureList.replaceChildren();
-    for (const object of result.structure_objects) {
-      dom.perceptionStructureList.append(createObjectItem(object, 'structure'));
+    for (const filtered of result.debug_filtered.slice(0, 40)) {
+      dom.perceptionStructureList.append(createSnapshotItem(filtered, 'filtered'));
     }
-    if (result.structure_objects.length === 0) {
+    if (result.debug_filtered.length === 0) {
       dom.perceptionStructureList.append(
-        emptyPerceptionItem('视野内没有额外结构物。'),
+        emptyPerceptionItem('没有被过滤的 tile。'),
       );
     }
 
-    const jsonView = { ...result };
-    delete jsonView.cells;
-    jsonView.cells_note = `${result.cells.length} 个格子的逐格可见性已省略；点击“复制 JSON”可获取完整数据。`;
-    dom.perceptionJson.textContent = JSON.stringify(jsonView, null, 2);
+    dom.perceptionJson.textContent = JSON.stringify(result, null, 2);
     state.perception.lastJson = JSON.stringify(result, null, 2);
   }
 
@@ -356,11 +374,11 @@
         { x: info.tile.x, y: info.tile.y },
         {
           radius: perception.radius,
-          characterDepth: perception.characterDepth,
+          facing: perception.facing,
           entities,
           agentName: state.selectedName,
+          agentId: state.selectedName,
           selfName: state.selectedName,
-          debugLayers: false,
         },
       );
       if (!perception.open || seq !== perception.requestSeq) return;
@@ -538,6 +556,7 @@
     if (!agent) return;
 
     state.selectedName = name;
+    state.perception.facing = agent.facing || 'south';
 
     let info = null;
     if (state.scene && state.scene.isReady()) {
@@ -691,7 +710,7 @@
         }
 
         // 原始场景中 Collisions 图层使用 blocks 贴图并置于底层，这里不再重复绘制，
-        // 碰撞由 maze.json 中的 collision 数据生成（见下）。
+        // 碰撞由 server 从 scene.json 的 cln 属性推导后下发。
 
         this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
 
@@ -980,26 +999,33 @@
         graphics.setVisible(true);
 
         const colors = {
-          L0: 0xffd166,
-          L1: 0x8ef2a6,
-          L2: 0x63d8ff,
-          L3: 0x9d8cff,
-          L4: 0x7b8a99,
+          0: 0xffd166,
+          1: 0x8ef2a6,
+          2: 0x63d8ff,
+          3: 0x9d8cff,
+          4: 0x7b8a99,
+          max: 0xff8fab,
         };
-
-        for (const cell of result.cells) {
-          if (cell.visible) {
-            const color = colors[cell.level] || 0x8ef2a6;
-            const alpha = cell.d === 0 ? 0.24 : cell.d <= 3 ? 0.075 : 0.045;
-            graphics.fillStyle(color, alpha);
-            graphics.fillRect(cell.x * T, cell.y * T, T, T);
-          } else {
-            graphics.fillStyle(0xff4d4d, 0.035);
-            graphics.fillRect(cell.x * T, cell.y * T, T, T);
-          }
+        const seenVisible = new Set();
+        for (const tile of result.visible_tiles) {
+          const key = `${tile.pos.x},${tile.pos.y}`;
+          if (seenVisible.has(key)) continue;
+          seenVisible.add(key);
+          const color = colors[tile.plv] || colors[String(tile.plv)] || 0x8ef2a6;
+          const alpha = tile.dist === 0 ? 0.24 : tile.dist <= 2 ? 0.075 : 0.045;
+          graphics.fillStyle(color, alpha);
+          graphics.fillRect(tile.pos.x * T, tile.pos.y * T, T, T);
+        }
+        const seenFiltered = new Set();
+        for (const tile of result.debug_filtered) {
+          const key = `${tile.pos.x},${tile.pos.y}`;
+          if (seenFiltered.has(key)) continue;
+          seenFiltered.add(key);
+          graphics.fillStyle(0xff4d4d, 0.035);
+          graphics.fillRect(tile.pos.x * T, tile.pos.y * T, T, T);
         }
 
-        const { x: centerX, y: centerY } = result.center;
+        const { x: centerX, y: centerY } = result.origin.pos;
         const radius = result.radius;
         graphics.lineStyle(2, 0x8ef2a6, 0.32);
         graphics.strokeRect(
@@ -1009,9 +1035,9 @@
           (2 * radius + 1) * T,
         );
 
-        const marker = (object, color, size) => {
-          if (!object || !Array.isArray(object.nearest_cell)) return;
-          const [mx, my] = object.nearest_cell;
+        const marker = (entry, color, size) => {
+          if (!entry || !entry.pos) return;
+          const { x: mx, y: my } = entry.pos;
           const px = mx * T + T / 2;
           const py = my * T + T / 2;
           graphics.fillStyle(color, 0.92);
@@ -1020,14 +1046,11 @@
           graphics.strokeCircle(px, py, size + 1);
         };
 
-        for (const object of result.environment_objects) {
-          marker(object, 0x8ef2a6, 3);
+        for (const landmark of result.landmarks) {
+          marker(landmark, 0xffd166, 4.5);
         }
-        for (const object of result.structure_objects) {
-          marker(object, 0x7aa2ff, 2.5);
-        }
-        for (const object of result.key_objects) {
-          marker(object, object.category === 'entity' ? 0xff8fab : 0xffd166, 4.5);
+        for (const entity of result.entities) {
+          marker(entity, 0xff8fab, 4);
         }
       }
 
@@ -1136,6 +1159,10 @@
             direction = dy < 0 ? 'up' : 'down';
           }
           this.lastDir.set(this.selectedName, direction);
+          state.perception.facing =
+            direction === 'left' ? 'west' :
+            direction === 'right' ? 'east' :
+            direction === 'up' ? 'north' : 'south';
 
           const animationKey = `${this.selectedName}-${direction}-walk`;
           if (this.anims.exists(animationKey)) {
@@ -1279,8 +1306,8 @@
       state.agentByName = new Map(data.agents.map((agent) => [agent.name, agent]));
       state.perception.radius =
         Number(data.perception && data.perception.radius) || 7;
-      state.perception.characterDepth =
-        Number(data.perception && data.perception.characterDepth) || 0;
+      state.perception.facing =
+        (state.agentByName.get(state.selectedName) || {}).facing || 'south';
       state.defaultZoom = data.assets.autoZoom
         ? computeFitZoom(data.mapWidth, data.mapHeight, data.tileSize)
         : computeDefaultZoom();

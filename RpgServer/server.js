@@ -14,12 +14,18 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { URL } = require('node:url');
+const { URL, pathToFileURL } = require('node:url');
 const { PerceptionEngine } = require(path.join(
   __dirname,
   'public',
   'js',
   'perception-engine.js',
+));
+const { SceneTriggerEngine } = require(path.join(
+  __dirname,
+  'public',
+  'js',
+  'scene-engine.js',
 ));
 
 const ROOT = __dirname;
@@ -33,6 +39,7 @@ const MIME_TYPES = {
   '.html': 'text/html',
   '.css': 'text/css',
   '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
   '.json': 'application/json',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -48,7 +55,7 @@ const MIME_TYPES = {
   '.txt': 'text/plain',
 };
 
-const TEXT_EXTENSIONS = new Set(['.html', '.css', '.js', '.json', '.svg', '.txt']);
+const TEXT_EXTENSIONS = new Set(['.html', '.css', '.js', '.mjs', '.json', '.svg', '.txt']);
 
 function log(...args) {
   const stamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
@@ -121,35 +128,59 @@ async function loadSceneConfigs() {
   return configs;
 }
 
-/** 读取单个场景的 maze.json、tilemap 和角色档案，生成一次并缓存在内存中。 */
+function resolvePublicPath(urlPath) {
+  const clean = String(urlPath || '').replace(/^\/+/, '');
+  const filePath = path.resolve(PUBLIC_DIR, clean);
+  if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + path.sep)) {
+    throw new Error(`资源路径越界: ${urlPath}`);
+  }
+  return filePath;
+}
+
+function createAgentRegistry() {
+  const agents = new Map();
+  return {
+    setAgents(list) {
+      agents.clear();
+      for (const agent of list || []) agents.set(agent.id || agent.name, agent);
+    },
+    getAgent(id) {
+      return agents.get(id) || agents.get(String(id)) || null;
+    },
+    getAllAgents() {
+      return [...agents.values()];
+    },
+    hasItem() {
+      return false;
+    },
+    consumeItem() {
+      return false;
+    },
+    giveItem() {
+      return false;
+    },
+  };
+}
+
+/** 读取 compact scene、共享 schema、交互脚本和角色档案，生成一次并缓存在内存中。 */
 async function buildScene(config) {
   const sceneAssetsDir = path.join(PUBLIC_DIR, 'assets', config.assetsDir);
-  const mazeFile = path.join(sceneAssetsDir, config.maze || 'maze.json');
+  const semanticFile = path.join(sceneAssetsDir, config.semantic || 'scene.json');
   const agentsDir = path.join(sceneAssetsDir, config.agentsDir || 'agents');
 
-  const maze = JSON.parse(await fsp.readFile(mazeFile, 'utf8'));
-  const tileSize = Number(maze.tile_size) || 32;
-  const mapHeight = Number(maze.size[0]);
-  const mapWidth = Number(maze.size[1]);
+  const sceneJson = JSON.parse(await fsp.readFile(semanticFile, 'utf8'));
+  const attributeSchemaFile = resolvePublicPath(
+    config.attributeSchema || '/schemas/default_attrs_v1.json',
+  );
+  const attributeSchema = JSON.parse(await fsp.readFile(attributeSchemaFile, 'utf8'));
+  const perceptionConfigFile = resolvePublicPath(
+    config.perceptionConfig || '/schemas/perception_config.json',
+  );
+  const perceptionConfig = JSON.parse(await fsp.readFile(perceptionConfigFile, 'utf8'));
 
-  const addresses = Object.create(null);
-  const collisionTiles = [];
-
-  for (const tile of maze.tiles || []) {
-    const [x, y] = tile.coord;
-    if (Array.isArray(tile.address) && tile.address.length > 0) {
-      addresses[`${x},${y}`] = tile.address;
-    }
-    if (tile.collision) collisionTiles.push([x, y]);
-  }
-
-  const collisions = mergeCollisionTiles(collisionTiles);
-  const perception = new PerceptionEngine(maze, {
-    radius:
-      Number(config.perception?.radius) ||
-      Number(maze.semantic?.perception?.radius) ||
-      7,
-  });
+  const tileSize = Number(config.tileSize) || 32;
+  const mapWidth = Number(sceneJson.grid_meta.w);
+  const mapHeight = Number(sceneJson.grid_meta.h);
 
   let agentDirectories = [];
   try {
@@ -180,8 +211,10 @@ async function buildScene(config) {
     const assetsBase = `/assets/${config.assetsDir}/${config.agentsDir || 'agents'}`;
 
     agents.push({
+      id: name,
       name,
       coord,
+      facing: raw.facing || 'south',
       portrait: `${assetsBase}/${encodedDir}/portrait.png`,
       texture: `${assetsBase}/${encodedDir}/texture.png`,
       currently: raw.currently || '',
@@ -205,6 +238,60 @@ async function buildScene(config) {
     return a.name.localeCompare(b.name, 'zh-CN');
   });
 
+  const agentRegistry = createAgentRegistry();
+  agentRegistry.setAgents(agents);
+
+  const interactionUrl = config.interactions
+    ? pathToFileURL(path.join(sceneAssetsDir, config.interactions)).href
+    : null;
+  const engine = new SceneTriggerEngine({
+    attributeSchema,
+    agentRegistry,
+    onEvent: (eventName, payload) => {
+      if (eventName === 'state_changed') {
+        log(`场景 ${config.id} 状态推进: seq=${payload.seq} ${payload.kind}`);
+      }
+    },
+  });
+  await engine.loadScene(sceneJson, interactionUrl || undefined);
+
+  const world = engine.world;
+  const addresses = Object.create(null);
+  const collisionTiles = [];
+  const roomCounts = new Map();
+  let markCells = 0;
+  let blockingCells = 0;
+
+  for (let y = 0; y < world.height; y += 1) {
+    for (let x = 0; x < world.width; x += 1) {
+      const cell = world.getCell(x, y);
+      const cellMarked = cell.instances.some((tile) =>
+        Array.isArray(tile.affordances) && tile.affordances.includes('mark'),
+      );
+      const cellBlocking = cell.instances.some((tile) =>
+        /[hv]/.test(String(tile.attributes.blk || '')),
+      );
+      const cellCollision = cell.instances.some((tile) => Boolean(tile.attributes.cln));
+      if (cellCollision) collisionTiles.push([x, y]);
+      if (cellMarked) markCells += 1;
+      if (cellBlocking) blockingCells += 1;
+
+      const roomInstance = cell.instances.find(
+        (tile) => Array.isArray(tile.areaPath) && tile.areaPath.length > 1,
+      );
+      const area = roomInstance ? roomInstance.area : world.areaAt(x, y);
+      const path = world.getSpacePath(area);
+      addresses[`${x},${y}`] = path;
+      const room = path.length > 1 ? path[1] : null;
+      if (room) roomCounts.set(room, (roomCounts.get(room) || 0) + 1);
+    }
+  }
+
+  const collisions = mergeCollisionTiles(collisionTiles);
+  const perception = new PerceptionEngine(world, perceptionConfig, {
+    radius: Number(config.perception?.radius) || 7,
+  });
+
   const assetsBase = `/assets/${config.assetsDir}`;
   const scene = {
     id: config.id,
@@ -220,7 +307,13 @@ async function buildScene(config) {
     addresses,
     assets: {
       tilemapUrl: `${assetsBase}/${config.tilemap || 'tilemap/tilemap.json'}`,
-      mazeUrl: `${assetsBase}/${config.maze || 'maze.json'}`,
+      semanticUrl: `${assetsBase}/${config.semantic || 'scene.json'}`,
+      schemaUrl: config.attributeSchema || '/schemas/default_attrs_v1.json',
+      perceptionConfigUrl:
+        config.perceptionConfig || '/schemas/perception_config.json',
+      scriptUrl: config.interactions
+        ? `${assetsBase}/${config.interactions}`
+        : null,
       spriteFramesUrl: config.spriteFrames || `${assetsBase}/agents/sprite.json`,
       tilesets: Array.isArray(config.tilesets) ? config.tilesets : [],
       renderLayers: Array.isArray(config.renderLayers) ? config.renderLayers : [],
@@ -233,22 +326,23 @@ async function buildScene(config) {
       collisionTiles: collisionTiles.length,
       collisionRects: collisions.length,
       addressedTiles: Object.keys(addresses).length,
-      semanticCells: maze.semantic?.stats?.cells || 0,
-      semanticLayers: maze.semantic?.stats?.layers || 0,
-      semanticObjects: maze.semantic?.stats?.objects || 0,
-      keyCells: maze.semantic?.stats?.key_cells || 0,
-      blockingCells: maze.semantic?.stats?.blocking_cells || 0,
-      rooms: maze.semantic?.stats?.rooms || null,
+      semanticCells: world.width * world.height,
+      semanticInstances: world.instances.size,
+      semanticObjects: Object.keys(sceneJson.objects).length,
+      semanticTiles: Object.keys(sceneJson.tiles).length,
+      markCells,
+      blockingCells,
+      rooms: Object.fromEntries(
+        [...roomCounts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'zh-CN')),
+      ),
     },
     perception: {
       radius: perception.defaultRadius,
-      environmentCap: perception.environmentCap,
-      characterDepth: maze.semantic?.perception?.character_depth ?? 0,
-      levels: maze.semantic?.perception?.levels || null,
+      facingDefault: 'south',
     },
   };
 
-  return { config, scene, perception };
+  return { config, scene, perception, engine, sceneJson, world };
 }
 
 /** 构建所有场景，并把场景列表附在每个 scene 数据上供前端切换。 */
@@ -268,7 +362,7 @@ async function buildAllScenes() {
   }
 
   if (scenes.size === 0) {
-    throw new Error('没有可用的场景（请检查 scenes/*.json 与对应的 maze.json）');
+    throw new Error('没有可用的场景（请检查 scenes/*.json 与对应的 scene.json）');
   }
   if (!defaultSceneId || !scenes.has(defaultSceneId)) {
     defaultSceneId = scenes.keys().next().value;
@@ -524,14 +618,11 @@ function createRequestHandler(scenes, defaultSceneId) {
         }
 
         const radius = parseInteger(parsed.searchParams.get('radius'));
-        const characterDepth = parseInteger(parsed.searchParams.get('depth'));
+        const facing =
+          parsed.searchParams.get('facing') || (agent && agent.facing) || 'south';
         const includeAgents =
           parsed.searchParams.get('includeAgents') === '1' ||
           parsed.searchParams.get('includeAgents') === 'true';
-        const debugLayers =
-          parsed.searchParams.get('debug') === '1' ||
-          parsed.searchParams.get('debugLayers') === '1';
-
         const entities = includeAgents || agentName
           ? scene.agents
               .filter((item) => item.name !== agentName)
@@ -550,12 +641,11 @@ function createRequestHandler(scenes, defaultSceneId) {
             { x: centerX, y: centerY },
             {
               radius: radius === null ? undefined : radius,
-              characterDepth:
-                characterDepth === null ? undefined : characterDepth,
+              facing,
               entities,
               selfName: agentName || undefined,
               agentName: agentName || undefined,
-              debugLayers,
+              agentId: agentName || undefined,
             },
           );
         } catch (err) {
@@ -623,6 +713,7 @@ function createRequestHandler(scenes, defaultSceneId) {
         pathname.startsWith('/assets/') ||
         pathname.startsWith('/css/') ||
         pathname.startsWith('/js/') ||
+        pathname.startsWith('/schemas/') ||
         pathname.startsWith('/vendor/')
       ) {
         await serveStatic(req, res, pathname);
@@ -646,11 +737,11 @@ async function main() {
     log(
       `场景 ${scene.id}${mark} 已就绪: ${scene.name}, ${scene.stats.agents} 个角色, ` +
         `${scene.mapWidth}x${scene.mapHeight} 格, ${scene.stats.collisionRects} 个碰撞矩形, ` +
-        `语义层 ${scene.stats.semanticLayers} / 关键格 ${scene.stats.keyCells}`,
+        `${scene.stats.semanticInstances} 个语义实例 / ${scene.stats.markCells} 个可定位格`,
     );
     log(
       `  └ 感知半径 ${perception.defaultRadius}, 已标注 ${scene.stats.semanticCells} 格, ` +
-        `环境物上限 ${perception.environmentCap}`,
+        `${scene.stats.blockingCells} 个遮挡格`,
     );
   }
 

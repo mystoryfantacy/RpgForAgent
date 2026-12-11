@@ -93,27 +93,27 @@
         <button id="perception-overlay-toggle" class="text-btn is-active" type="button">叠加层：开</button>
       </div>
       <div id="perception-stats" class="perception-stats"></div>
-      <p class="perception-legend">格色 L0金 / L1绿 / L2蓝 / L3紫 / L4灰 · 金点=关键物/Agent · 绿点=环境物 · 蓝点=结构 · 红=被遮挡 · 方框=半径</p>
+      <p class="perception-legend">格色按 plv 分档 · 金点=mark 可定位目标 · 红=被 h 遮挡 · 方框=感知半径</p>
       <div class="perception-scroll">
         <section class="perception-section">
           <h3>感知文本</h3>
           <pre id="perception-text" class="perception-text">打开面板后，会随角色移动实时计算。</pre>
         </section>
         <section class="perception-section">
-          <h3>关键物体 <span id="perception-key-count" class="count-badge">0</span></h3>
+          <h3>可定位标记 <span id="perception-key-count" class="count-badge">0</span></h3>
           <ul id="perception-key-list" class="perception-list"></ul>
         </section>
         <section class="perception-section">
-          <h3>环境物 <span id="perception-env-count" class="count-badge">0</span></h3>
+          <h3>可见 tile <span id="perception-env-count" class="count-badge">0</span></h3>
           <ul id="perception-env-list" class="perception-list"></ul>
           <p id="perception-background" class="perception-note"></p>
         </section>
         <section class="perception-section">
-          <h3>结构 / 障碍</h3>
+          <h3>被过滤 / 遮挡</h3>
           <ul id="perception-structure-list" class="perception-list"></ul>
         </section>
         <details class="perception-json">
-          <summary>调试 JSON（逐格 cells 已省略）</summary>
+          <summary>调试 JSON（完整 PerceptionSnapshot）</summary>
           <pre id="perception-json"></pre>
         </details>
       </div>
@@ -152,6 +152,7 @@
   </div>
 
   <script src="/vendor/phaser.min.js"></script>
+  <script src="/js/scene-engine.js"></script>
   <script src="/js/perception-engine.js"></script>
   <script src="/js/main.js"></script>
 </body>

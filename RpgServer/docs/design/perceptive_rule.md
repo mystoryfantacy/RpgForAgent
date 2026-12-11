@@ -1,4 +1,4 @@
-下面把你定义的 Agent 感知规则整理为一套**可直接放入项目配置的 JSON 配置 + 感知输出结构**，并把模糊的边界条件（如 `plv=1`、`3-5` 与 `5-10` 的区间交界、距离度量方式）做了明确约定，方便开发和联调时直接打印调试。
+下面把你定义的 Agent 感知规则整理为一套**可直接放入项目配置的 JSON 配置 + 感知输出结构**，并把模糊的边界条件（如 `plv` 的最大可见距离、距离度量方式、`blk` 遮挡）做了明确约定，方便开发和联调时直接打印调试。
 
 ---
 
@@ -10,9 +10,10 @@
 
 ### 二、 核心判定逻辑说明（与配置对应）
 
-1. **距离与 `plv` 区间**
-* `inclusive_min: false` 且 `min_dist: 3` 表示距离 `> 3` 且 `<= 5`（即 `4, 5`）；`5` 到 `10` 同理为 `> 5` 且 `<= 10`（即 `6..10`），避免 `5` 落在两个桶里产生歧义。若希望闭区间 `[3, 5]` 和 `[5, 10]`，把 `inclusive_min` 设为 `true` 即可。
-* `plv=1` 在配置里补了默认 `0..1` 兜底，防止共享 `attribute_schema` 默认 `plv: 1` 时查不到规则。
+1. **距离与 `plv` 最大可见距离**
+* `plv` 只设最大距离（`max_dist`），不设最小距离：距离 `dist <= max_dist` 时该 tile 才可通过感知距离门槛。
+* 当前配置：`plv=0/1 → 1`、`plv=2 → 2`、`plv=3 → 5`、`plv=4 → 10`、`plv=max` 不限制距离。
+* `plv=1` 是共享 `attribute_schema` 的默认值，配置里必须有对应规则。
 
 
 2. **遮挡判定（`block=v` 与 `block=h`）**
@@ -27,7 +28,8 @@
 
 
 4. **地标/记号（`affordance` 含 `"mark"`）**
-* 凡是进入感知结果且 `affordances` 包含 `"mark"` 的 tile，额外提取到 `landmarks` 列表，带上 `tile_id`、`pos`、`rel_dir` 和 `target_address`（如 `"scene:home_01#tl_mark_01@3,2"`），供 Agent 规划和移动决策直接选作目标地址。
+* `affordances` 当前只使用 `"mark"` 一种，语义是“这个格子可以被定位寻址”。例如卧室里标记为 `mark` 的 tile 就是 Agent 想去卧室时的目的地。
+* 凡是进入感知结果且 `affordances` 包含 `"mark"` 的 tile，额外提取到 `landmarks` 列表，带上 `tile_id`、`pos`、`rel_dir` 和 `target_address`（如 `"home_01:4,2:tl2"`），供 Agent 规划和移动决策直接选作目标地址。
 
 
 ---
@@ -47,18 +49,18 @@
   },
   "visible_tiles": [
     {
-      "tile_id": "tl_table_01",
+      "tile_id": "tl2",
       "obj_id": "obj2",
-      "layer": "layer2",
+      "layer": "g1",
       "pos": { "x": 4, "y": 2 },
       "dist": 2,
-      "plv": 5,
+      "plv": 3,
       "rel_dir": "前",
       "local_vec": { "forward": 2, "right": 0 },
-      "affordances": ["inspect", "mark"],
+      "affordances": ["mark"],
       "is_landmark": true,
       "debug": {
-        "plv_matched": "2",
+        "plv_matched": "3",
         "los_blocked_by": null,
         "vertical_blocked_by": null
       }
@@ -66,12 +68,12 @@
   ],
   "landmarks": [
     {
-      "tile_id": "tl_table_01",
-      "name": "一张桌子",
+      "tile_id": "tl2",
+      "name": "餐桌",
       "pos": { "x": 4, "y": 2 },
       "dist": 2,
       "rel_dir": "前",
-      "target_address": "home_01:4,2:tl_table_01"
+      "target_address": "home_01:4,2:tl2"
     }
   ],
   "debug_filtered": [

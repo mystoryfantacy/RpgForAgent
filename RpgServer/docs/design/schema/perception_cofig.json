@@ -26,9 +26,7 @@
     "4": {
       "max_dist": 10
     },
-    "max": {
-      "min_dist": 0
-    }
+    "max": {}
   },
   "blocking": {
     "vertical_stack_code": "v",

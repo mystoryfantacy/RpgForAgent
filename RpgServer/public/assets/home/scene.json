@@ -1,0 +1,1466 @@
+{
+  "scene_id": "home_01",
+  "version": "0.1.0",
+  "attribute_schema": "default_attrs_v1",
+  "triggers": {
+    "trg0": "f0",
+    "trg1": "f1",
+    "trg2": "f2",
+    "trg3": "f3",
+    "trg4": "f4",
+    "trg5": "f5",
+    "trg6": "f6",
+    "trg7": "f7",
+    "trg8": "f8",
+    "trg9": "f9",
+    "trg10": "f10"
+  },
+  "space": {
+    "zone0": [
+      "云栖小屋"
+    ],
+    "zone1": [
+      "$zone0",
+      "客厅"
+    ],
+    "zone2": [
+      "$zone0",
+      "厨房"
+    ],
+    "zone3": [
+      "$zone0",
+      "主卧"
+    ],
+    "zone4": [
+      "$zone0",
+      "次卧"
+    ],
+    "zone5": [
+      "$zone0",
+      "卫生间"
+    ],
+    "zone6": [
+      "$zone0",
+      "走廊"
+    ]
+  },
+  "objects": {
+    "obj0": {
+      "name": "室内地板",
+      "attributes": {}
+    },
+    "obj1": {
+      "name": "墙壁",
+      "attributes": {
+        "cln": true,
+        "plv": 3,
+        "blk": "hv",
+        "rlayer": 2
+      }
+    },
+    "obj2": {
+      "name": "门洞",
+      "attributes": {
+        "plv": 2,
+        "rlayer": 2
+      }
+    },
+    "obj3": {
+      "name": "家具",
+      "attributes": {
+        "plv": 2,
+        "blk": "v",
+        "rlayer": 2
+      }
+    },
+    "obj4": {
+      "name": "餐桌",
+      "attributes": {
+        "plv": 3,
+        "blk": "v",
+        "rlayer": 2,
+        "ctn": true,
+        "trg": [
+          "trg0"
+        ]
+      },
+      "notes": [
+        "桌面上摊着一张手绘草图，旁边放着两只杯子。"
+      ]
+    },
+    "obj5": {
+      "name": "置物架",
+      "attributes": {
+        "plv": 3,
+        "blk": "v",
+        "rlayer": 2,
+        "ctn": true,
+        "trg": [
+          "trg1"
+        ]
+      },
+      "notes": [
+        "置物架上排着书、颜料盒和一盆小绿植。"
+      ]
+    },
+    "obj6": {
+      "name": "冰箱",
+      "attributes": {
+        "plv": 3,
+        "rlayer": 2,
+        "ctn": true,
+        "trg": [
+          "trg2"
+        ]
+      },
+      "notes": [
+        "冰箱门上贴着几张便签和超市优惠券。"
+      ]
+    },
+    "obj7": {
+      "name": "水槽",
+      "attributes": {
+        "plv": 3,
+        "rlayer": 2,
+        "trg": [
+          "trg3"
+        ]
+      },
+      "notes": [
+        "水槽里没有积碗，龙头还在滴水。"
+      ]
+    },
+    "obj8": {
+      "name": "灶台",
+      "attributes": {
+        "plv": 3,
+        "rlayer": 2,
+        "trg": [
+          "trg4"
+        ]
+      },
+      "notes": [
+        "灶台擦得很干净，旁边挂着两只锅。"
+      ]
+    },
+    "obj9": {
+      "name": "床",
+      "attributes": {
+        "plv": 3,
+        "blk": "v",
+        "rlayer": 2,
+        "trg": [
+          "trg5"
+        ]
+      },
+      "notes": [
+        "床铺得整整齐齐，枕头边放着一本书。"
+      ]
+    },
+    "obj10": {
+      "name": "书桌",
+      "attributes": {
+        "plv": 3,
+        "blk": "v",
+        "rlayer": 2,
+        "trg": [
+          "trg6"
+        ]
+      },
+      "notes": [
+        "书桌上摊着未完成的稿子和一支笔。"
+      ]
+    },
+    "obj11": {
+      "name": "衣柜",
+      "attributes": {
+        "plv": 3,
+        "blk": "v",
+        "rlayer": 2,
+        "ctn": true,
+        "trg": [
+          "trg7"
+        ]
+      },
+      "notes": [
+        "衣柜门半掩着，露出叠好的毛衣。"
+      ]
+    },
+    "obj12": {
+      "name": "马桶",
+      "attributes": {
+        "plv": 2,
+        "blk": "v",
+        "rlayer": 2,
+        "trg": [
+          "trg8"
+        ]
+      },
+      "notes": [
+        "马桶盖合着，旁边放着清洁刷。"
+      ]
+    },
+    "obj13": {
+      "name": "洗手池",
+      "attributes": {
+        "plv": 2,
+        "blk": "v",
+        "rlayer": 2,
+        "trg": [
+          "trg9"
+        ]
+      },
+      "notes": [
+        "镜子前的洗手池摆着两个漱口杯。"
+      ]
+    },
+    "obj14": {
+      "name": "淋浴",
+      "attributes": {
+        "plv": 2,
+        "blk": "v",
+        "rlayer": 2,
+        "trg": [
+          "trg10"
+        ]
+      },
+      "notes": [
+        "淋浴间的玻璃上蒙着一层水汽。"
+      ]
+    },
+    "obj15": {
+      "name": "草丛",
+      "attributes": {
+        "plv": 1,
+        "rlayer": 1
+      }
+    },
+    "obj16": {
+      "name": "客厅",
+      "attributes": {
+        "plv": 4,
+        "rlayer": 1
+      },
+      "notes": [
+        "客厅的可定位标记"
+      ]
+    },
+    "obj17": {
+      "name": "厨房",
+      "attributes": {
+        "plv": 4,
+        "rlayer": 1
+      },
+      "notes": [
+        "厨房的可定位标记"
+      ]
+    },
+    "obj18": {
+      "name": "主卧",
+      "attributes": {
+        "plv": 4,
+        "rlayer": 1
+      },
+      "notes": [
+        "主卧的可定位标记"
+      ]
+    },
+    "obj19": {
+      "name": "次卧",
+      "attributes": {
+        "plv": 4,
+        "rlayer": 1
+      },
+      "notes": [
+        "次卧的可定位标记"
+      ]
+    },
+    "obj20": {
+      "name": "卫生间",
+      "attributes": {
+        "plv": 4,
+        "rlayer": 1
+      },
+      "notes": [
+        "卫生间的可定位标记"
+      ]
+    },
+    "obj21": {
+      "name": "走廊",
+      "attributes": {
+        "plv": 4,
+        "rlayer": 1
+      },
+      "notes": [
+        "走廊的可定位标记"
+      ]
+    }
+  },
+  "items": {},
+  "tiles": {
+    "tl0": {
+      "obj_id": "obj0",
+      "area": "zone1"
+    },
+    "tl1": {
+      "obj_id": "obj0",
+      "area": "zone2"
+    },
+    "tl2": {
+      "obj_id": "obj0",
+      "area": "zone3"
+    },
+    "tl3": {
+      "obj_id": "obj0",
+      "area": "zone4"
+    },
+    "tl4": {
+      "obj_id": "obj0",
+      "area": "zone5"
+    },
+    "tl5": {
+      "obj_id": "obj0",
+      "area": "zone6"
+    },
+    "tl6": {
+      "obj_id": "obj2",
+      "area": "zone0",
+      "attributes": {
+        "cln": true
+      }
+    },
+    "tl7": {
+      "obj_id": "obj1",
+      "area": "zone0"
+    },
+    "tl8": {
+      "obj_id": "obj3",
+      "area": "zone0"
+    },
+    "tl9": {
+      "obj_id": "obj2",
+      "area": "zone0"
+    },
+    "tl10": {
+      "obj_id": "obj3",
+      "area": "zone1"
+    },
+    "tl11": {
+      "obj_id": "obj5",
+      "area": "zone1",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl12": {
+      "obj_id": "obj7",
+      "area": "zone2",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl13": {
+      "obj_id": "obj3",
+      "area": "zone0",
+      "attributes": {
+        "cln": true
+      }
+    },
+    "tl14": {
+      "obj_id": "obj12",
+      "area": "zone5",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl15": {
+      "obj_id": "obj13",
+      "area": "zone5",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl16": {
+      "obj_id": "obj8",
+      "area": "zone2",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl17": {
+      "obj_id": "obj3",
+      "area": "zone5",
+      "attributes": {
+        "cln": true
+      }
+    },
+    "tl18": {
+      "obj_id": "obj4",
+      "area": "zone1",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl19": {
+      "obj_id": "obj3",
+      "area": "zone1",
+      "attributes": {
+        "cln": true
+      }
+    },
+    "tl20": {
+      "obj_id": "obj17",
+      "area": "zone2",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl21": {
+      "obj_id": "obj14",
+      "area": "zone5",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl22": {
+      "obj_id": "obj6",
+      "area": "zone2",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl23": {
+      "obj_id": "obj3",
+      "area": "zone5"
+    },
+    "tl24": {
+      "obj_id": "obj1",
+      "area": "zone0",
+      "attributes": {
+        "rlayer": 3
+      }
+    },
+    "tl25": {
+      "obj_id": "obj20",
+      "area": "zone5",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl26": {
+      "obj_id": "obj16",
+      "area": "zone1",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl27": {
+      "obj_id": "obj21",
+      "area": "zone6",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl28": {
+      "obj_id": "obj2",
+      "area": "zone0",
+      "attributes": {
+        "rlayer": 3
+      }
+    },
+    "tl29": {
+      "obj_id": "obj3",
+      "area": "zone6"
+    },
+    "tl30": {
+      "obj_id": "obj11",
+      "area": "zone3",
+      "attributes": {
+        "rlayer": 3
+      },
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl31": {
+      "obj_id": "obj18",
+      "area": "zone3",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl32": {
+      "obj_id": "obj3",
+      "area": "zone3"
+    },
+    "tl33": {
+      "obj_id": "obj3",
+      "area": "zone3",
+      "attributes": {
+        "cln": true
+      }
+    },
+    "tl34": {
+      "obj_id": "obj3",
+      "area": "zone4",
+      "attributes": {
+        "cln": true
+      }
+    },
+    "tl35": {
+      "obj_id": "obj3",
+      "area": "zone4"
+    },
+    "tl36": {
+      "obj_id": "obj19",
+      "area": "zone4",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl37": {
+      "obj_id": "obj11",
+      "area": "zone4",
+      "attributes": {
+        "blk": "none"
+      },
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl38": {
+      "obj_id": "obj10",
+      "area": "zone3",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl39": {
+      "obj_id": "obj9",
+      "area": "zone3",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl40": {
+      "obj_id": "obj9",
+      "area": "zone4",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl41": {
+      "obj_id": "obj10",
+      "area": "zone4",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl42": {
+      "obj_id": "obj11",
+      "area": "zone3",
+      "affordances": [
+        "mark"
+      ]
+    },
+    "tl43": {
+      "obj_id": "obj2",
+      "area": "zone0",
+      "attributes": {
+        "cln": true,
+        "rlayer": 3
+      }
+    },
+    "tl44": {
+      "obj_id": "obj15",
+      "area": "zone0",
+      "attributes": {
+        "cln": true
+      }
+    }
+  },
+  "grid_meta": {
+    "w": 14,
+    "h": 13
+  },
+  "grid": {
+    "g0": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          5,
+          7
+        ],
+        "y": [
+          0,
+          1
+        ]
+      },
+      "fill": [
+        "tl0"
+      ]
+    },
+    "g1": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          8,
+          9
+        ],
+        "y": [
+          0,
+          1
+        ]
+      },
+      "fill": [
+        "tl0"
+      ]
+    },
+    "g2": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          1,
+          7
+        ],
+        "y": [
+          1,
+          3
+        ]
+      },
+      "fill": [
+        "tl0"
+      ]
+    },
+    "g3": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          1,
+          3
+        ],
+        "y": [
+          3,
+          5
+        ]
+      },
+      "fill": [
+        "tl0"
+      ]
+    },
+    "g4": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          5,
+          7
+        ],
+        "y": [
+          3,
+          5
+        ]
+      },
+      "fill": [
+        "tl0"
+      ]
+    },
+    "g5": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          1,
+          7
+        ],
+        "y": [
+          5,
+          6
+        ]
+      },
+      "fill": [
+        "tl0"
+      ]
+    },
+    "g6": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          1,
+          9
+        ],
+        "y": [
+          6,
+          7
+        ]
+      },
+      "fill": [
+        "tl0"
+      ]
+    },
+    "g7": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          7,
+          8
+        ],
+        "y": [
+          1,
+          5
+        ]
+      },
+      "fill": [
+        "tl1"
+      ]
+    },
+    "g8": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          7,
+          9
+        ],
+        "y": [
+          5,
+          6
+        ]
+      },
+      "fill": [
+        "tl1"
+      ]
+    },
+    "g9": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          9,
+          10
+        ],
+        "y": [
+          6,
+          7
+        ]
+      },
+      "fill": [
+        "tl1"
+      ]
+    },
+    "g10": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          1,
+          5
+        ],
+        "y": [
+          9,
+          10
+        ]
+      },
+      "fill": [
+        "tl2"
+      ]
+    },
+    "g11": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          3,
+          6
+        ],
+        "y": [
+          10,
+          11
+        ]
+      },
+      "fill": [
+        "tl2"
+      ]
+    },
+    "g12": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          2,
+          6
+        ],
+        "y": [
+          11,
+          12
+        ]
+      },
+      "fill": [
+        "tl2"
+      ]
+    },
+    "g13": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          8,
+          12
+        ],
+        "y": [
+          9,
+          10
+        ]
+      },
+      "fill": [
+        "tl3"
+      ]
+    },
+    "g14": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          7,
+          10
+        ],
+        "y": [
+          10,
+          11
+        ]
+      },
+      "fill": [
+        "tl3"
+      ]
+    },
+    "g15": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          11,
+          13
+        ],
+        "y": [
+          10,
+          11
+        ]
+      },
+      "fill": [
+        "tl3"
+      ]
+    },
+    "g16": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          7,
+          13
+        ],
+        "y": [
+          11,
+          12
+        ]
+      },
+      "fill": [
+        "tl3"
+      ]
+    },
+    "g17": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          10,
+          13
+        ],
+        "y": [
+          1,
+          2
+        ]
+      },
+      "fill": [
+        "tl4"
+      ]
+    },
+    "g18": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          12,
+          13
+        ],
+        "y": [
+          2,
+          3
+        ]
+      },
+      "fill": [
+        "tl4"
+      ]
+    },
+    "g19": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          10,
+          13
+        ],
+        "y": [
+          3,
+          5
+        ]
+      },
+      "fill": [
+        "tl4"
+      ]
+    },
+    "g20": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          11,
+          13
+        ],
+        "y": [
+          5,
+          6
+        ]
+      },
+      "fill": [
+        "tl4"
+      ]
+    },
+    "g21": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          10,
+          13
+        ],
+        "y": [
+          6,
+          7
+        ]
+      },
+      "fill": [
+        "tl5"
+      ]
+    },
+    "g22": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          1,
+          3
+        ],
+        "y": [
+          7,
+          9
+        ]
+      },
+      "fill": [
+        "tl5"
+      ]
+    },
+    "g23": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          9,
+          11
+        ],
+        "y": [
+          7,
+          9
+        ]
+      },
+      "fill": [
+        "tl5"
+      ]
+    },
+    "g24": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          13,
+          14
+        ],
+        "y": [
+          7,
+          8
+        ]
+      },
+      "fill": [
+        "tl5"
+      ]
+    },
+    "g25": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          5,
+          8
+        ],
+        "y": [
+          8,
+          9
+        ]
+      },
+      "fill": [
+        "tl5"
+      ]
+    },
+    "g26": {
+      "type": "slice",
+      "idx": {
+        "x": [
+          12,
+          14
+        ],
+        "y": [
+          8,
+          9
+        ]
+      },
+      "fill": [
+        "tl5"
+      ]
+    },
+    "g27": {
+      "type": "map",
+      "map": {
+        "0,0": [
+          "tl6"
+        ],
+        "1,0": [
+          "tl7",
+          "tl8"
+        ],
+        "2,0": [
+          "tl7",
+          "tl8"
+        ],
+        "3,0": [
+          "tl7",
+          "tl8"
+        ],
+        "4,0": [
+          "tl7"
+        ],
+        "7,0": [
+          "tl7",
+          "tl8"
+        ],
+        "8,0": [
+          "tl9",
+          "tl10"
+        ],
+        "9,0": [
+          "tl6"
+        ],
+        "10,0": [
+          "tl7",
+          "tl8"
+        ],
+        "11,0": [
+          "tl7",
+          "tl8"
+        ],
+        "12,0": [
+          "tl7",
+          "tl8"
+        ],
+        "13,0": [
+          "tl7"
+        ],
+        "0,1": [
+          "tl7"
+        ],
+        "1,1": [
+          "tl11"
+        ],
+        "2,1": [
+          "tl11"
+        ],
+        "3,1": [
+          "tl11"
+        ],
+        "5,1": [
+          "tl10"
+        ],
+        "6,1": [
+          "tl10"
+        ],
+        "7,1": [
+          "tl12"
+        ],
+        "8,1": [
+          "tl13"
+        ],
+        "9,1": [
+          "tl7"
+        ],
+        "10,1": [
+          "tl14"
+        ],
+        "11,1": [
+          "tl15"
+        ],
+        "12,1": [
+          "tl15"
+        ],
+        "13,1": [
+          "tl7"
+        ],
+        "0,2": [
+          "tl7"
+        ],
+        "2,2": [
+          "tl10"
+        ],
+        "5,2": [
+          "tl10"
+        ],
+        "7,2": [
+          "tl16"
+        ],
+        "8,2": [
+          "tl8",
+          "tl13"
+        ],
+        "9,2": [
+          "tl7"
+        ],
+        "10,2": [
+          "tl17"
+        ],
+        "11,2": [
+          "tl17"
+        ],
+        "13,2": [
+          "tl7"
+        ],
+        "0,3": [
+          "tl7"
+        ],
+        "2,3": [
+          "tl18"
+        ],
+        "3,3": [
+          "tl19"
+        ],
+        "4,3": [
+          "tl19"
+        ],
+        "5,3": [
+          "tl18"
+        ],
+        "7,3": [
+          "tl20"
+        ],
+        "8,3": [
+          "tl8",
+          "tl13"
+        ],
+        "9,3": [
+          "tl7"
+        ],
+        "10,3": [
+          "tl21"
+        ],
+        "11,3": [
+          "tl21"
+        ],
+        "13,3": [
+          "tl7"
+        ],
+        "0,4": [
+          "tl7"
+        ],
+        "2,4": [
+          "tl10"
+        ],
+        "3,4": [
+          "tl19"
+        ],
+        "4,4": [
+          "tl19"
+        ],
+        "5,4": [
+          "tl10"
+        ],
+        "7,4": [
+          "tl22"
+        ],
+        "8,4": [
+          "tl13"
+        ],
+        "9,4": [
+          "tl7"
+        ],
+        "10,4": [
+          "tl23"
+        ],
+        "11,4": [
+          "tl23"
+        ],
+        "13,4": [
+          "tl7"
+        ],
+        "0,5": [
+          "tl7"
+        ],
+        "2,5": [
+          "tl18"
+        ],
+        "3,5": [
+          "tl10"
+        ],
+        "4,5": [
+          "tl10"
+        ],
+        "5,5": [
+          "tl18"
+        ],
+        "9,5": [
+          "tl24"
+        ],
+        "10,5": [
+          "tl24"
+        ],
+        "11,5": [
+          "tl25"
+        ],
+        "13,5": [
+          "tl7"
+        ],
+        "0,6": [
+          "tl7"
+        ],
+        "4,6": [
+          "tl26"
+        ],
+        "13,6": [
+          "tl7"
+        ],
+        "0,7": [
+          "tl7"
+        ],
+        "3,7": [
+          "tl24"
+        ],
+        "4,7": [
+          "tl24"
+        ],
+        "5,7": [
+          "tl24"
+        ],
+        "6,7": [
+          "tl24"
+        ],
+        "7,7": [
+          "tl24"
+        ],
+        "8,7": [
+          "tl24"
+        ],
+        "10,7": [
+          "tl27"
+        ],
+        "11,7": [
+          "tl24"
+        ],
+        "12,7": [
+          "tl24"
+        ],
+        "13,7": [
+          "tl28"
+        ],
+        "0,8": [
+          "tl7"
+        ],
+        "3,8": [
+          "tl7"
+        ],
+        "4,8": [
+          "tl7",
+          "tl8"
+        ],
+        "5,8": [
+          "tl9",
+          "tl29"
+        ],
+        "6,8": [
+          "tl9"
+        ],
+        "7,8": [
+          "tl9",
+          "tl29"
+        ],
+        "8,8": [
+          "tl7",
+          "tl8"
+        ],
+        "11,8": [
+          "tl7"
+        ],
+        "12,8": [
+          "tl9",
+          "tl29"
+        ],
+        "13,8": [
+          "tl9"
+        ],
+        "0,9": [
+          "tl7"
+        ],
+        "1,9": [
+          "tl30"
+        ],
+        "3,9": [
+          "tl31"
+        ],
+        "4,9": [
+          "tl32"
+        ],
+        "5,9": [
+          "tl33"
+        ],
+        "6,9": [
+          "tl7"
+        ],
+        "7,9": [
+          "tl34"
+        ],
+        "8,9": [
+          "tl35"
+        ],
+        "9,9": [
+          "tl36"
+        ],
+        "11,9": [
+          "tl37"
+        ],
+        "12,9": [
+          "tl34"
+        ],
+        "13,9": [
+          "tl6"
+        ],
+        "0,10": [
+          "tl6"
+        ],
+        "1,10": [
+          "tl33"
+        ],
+        "2,10": [
+          "tl33"
+        ],
+        "3,10": [
+          "tl38"
+        ],
+        "4,10": [
+          "tl39"
+        ],
+        "5,10": [
+          "tl39"
+        ],
+        "6,10": [
+          "tl7"
+        ],
+        "7,10": [
+          "tl40"
+        ],
+        "8,10": [
+          "tl40"
+        ],
+        "9,10": [
+          "tl41"
+        ],
+        "10,10": [
+          "tl34"
+        ],
+        "11,10": [
+          "tl37"
+        ],
+        "12,10": [
+          "tl35"
+        ],
+        "13,10": [
+          "tl7"
+        ],
+        "0,11": [
+          "tl6"
+        ],
+        "1,11": [
+          "tl33"
+        ],
+        "2,11": [
+          "tl42"
+        ],
+        "3,11": [
+          "tl32"
+        ],
+        "4,11": [
+          "tl32"
+        ],
+        "5,11": [
+          "tl32"
+        ],
+        "6,11": [
+          "tl7"
+        ],
+        "7,11": [
+          "tl35"
+        ],
+        "8,11": [
+          "tl35"
+        ],
+        "9,11": [
+          "tl35"
+        ],
+        "10,11": [
+          "tl35"
+        ],
+        "12,11": [
+          "tl37"
+        ],
+        "13,11": [
+          "tl7"
+        ],
+        "0,12": [
+          "tl43"
+        ],
+        "1,12": [
+          "tl24"
+        ],
+        "2,12": [
+          "tl24"
+        ],
+        "3,12": [
+          "tl24"
+        ],
+        "4,12": [
+          "tl24"
+        ],
+        "5,12": [
+          "tl24"
+        ],
+        "6,12": [
+          "tl24"
+        ],
+        "7,12": [
+          "tl24"
+        ],
+        "8,12": [
+          "tl24"
+        ],
+        "9,12": [
+          "tl24"
+        ],
+        "10,12": [
+          "tl44"
+        ],
+        "11,12": [
+          "tl44"
+        ],
+        "12,12": [
+          "tl24"
+        ],
+        "13,12": [
+          "tl24"
+        ]
+      }
+    }
+  }
+}

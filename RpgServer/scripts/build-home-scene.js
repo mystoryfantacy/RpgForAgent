@@ -3,7 +3,7 @@
 
 /**
  * 从 village 大场景中裁出一间“两室一厅一卫”的小屋，生成独立的
- * tilemap + maze 语义数据，供 /?scene=home 使用。
+ * tilemap + compact scene 语义数据，供 /?scene=home 使用。
  *
  * 来源：village 地图中的「林氏家族的房子」（x 86..99, y 64..76）。
  * 裁切后坐标整体平移为 (0,0)..(13,12)，并重写房间名与物体描述。
@@ -21,6 +21,7 @@ const VILLAGE_DIR = path.join(ROOT, 'public', 'assets', 'village');
 const HOME_DIR = path.join(ROOT, 'public', 'assets', 'home');
 const VILLAGE_TILEMAP = path.join(VILLAGE_DIR, 'tilemap', 'tilemap.json');
 const VILLAGE_MAZE = path.join(VILLAGE_DIR, 'maze.json');
+const { convertMazeToScene } = require('./lib/convert-maze-to-scene.js');
 
 /** 裁切窗口（含四周边墙与底部入口墙）。 */
 const CROP = Object.freeze({ x0: 86, y0: 64, w: 14, h: 13 });
@@ -465,6 +466,11 @@ function main() {
   const villageMaze = loadJson(VILLAGE_MAZE);
   const homeTilemap = cropTilemap(villageTilemap);
   const homeMaze = buildMaze(villageMaze);
+  const homeScene = convertMazeToScene(homeMaze, {
+    sceneId: 'home_01',
+    version: '0.1.0',
+    attributeSchemaName: 'default_attrs_v1',
+  });
 
   if (homeMaze.tiles.length !== CROP.w * CROP.h) {
     fail(`maze 格子数异常：${homeMaze.tiles.length}`);
@@ -474,15 +480,17 @@ function main() {
   }
 
   const tilemapOut = path.join(HOME_DIR, 'tilemap', 'tilemap.json');
-  const mazeOut = path.join(HOME_DIR, 'maze.json');
+  const sceneOut = path.join(HOME_DIR, 'scene.json');
   writeJson(tilemapOut, homeTilemap);
-  writeJson(mazeOut, homeMaze);
+  writeJson(sceneOut, homeScene);
 
   console.log(`[build-home-scene] 已生成 ${path.relative(ROOT, tilemapOut)}`);
-  console.log(`[build-home-scene] 已生成 ${path.relative(ROOT, mazeOut)}`);
+  console.log(`[build-home-scene] 已生成 ${path.relative(ROOT, sceneOut)}`);
   console.log(
-    `[build-home-scene] ${CROP.w}×${CROP.h} 格，${homeMaze.tiles.length} 个语义格，` +
-      `${homeMaze.semantic.stats.objects} 个物体，${homeMaze.semantic.stats.collision_tiles} 个碰撞格`,
+    `[build-home-scene] ${CROP.w}×${CROP.h} 格，` +
+      `${Object.keys(homeScene.objects).length} 个 object，` +
+      `${Object.keys(homeScene.tiles).length} 个 tile 变体，` +
+      `${Object.keys(homeScene.grid).length} 个 grid 层`,
   );
   console.log(
     `[build-home-scene] 房间分布：${Object.entries(homeMaze.semantic.stats.rooms)

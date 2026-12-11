@@ -36,7 +36,7 @@ export default {
 
   // 示例2：检查带血椅子，根据 Agent 感知等级返回不同线索
   async func2(context, tile, agent) {
-    const detail = agent.plv >= 5
+    const detail = agent.plv >= 3
       ? "椅面血迹已干涸，边缘有拖拽划痕。"
       : "椅子看起来有些旧，颜色偏暗。";
 
